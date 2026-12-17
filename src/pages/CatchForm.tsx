@@ -1,0 +1,199 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useCatches, useSpots, uid } from '../lib/storage';
+import { getConditionsAt } from '../api/openMeteo';
+import { deletePhoto, downscale, putPhoto } from '../lib/photos';
+import { go, hashParams } from '../router';
+import { nowMelbourne } from '../lib/time';
+import type { CatchEntry } from '../types';
+import { BackLink, Field } from '../components/ui';
+import { usePhotoUrl } from '../components/usePhotoUrl';
+
+export default function CatchForm({ catchId }: { catchId?: string }) {
+  const [spots] = useSpots();
+  const [catches, setCatches] = useCatches();
+  const existing = catches.find((c) => c.id === catchId);
+  const presetSpot = hashParams().get('spot');
+
+  const [dateTime, setDateTime] = useState(existing?.dateTime ?? nowMelbourne());
+  const [spotId, setSpotId] = useState(existing?.spotId ?? presetSpot ?? spots[0]?.id ?? '');
+  const [species, setSpecies] = useState(existing?.species ?? '');
+  const [lengthCm, setLengthCm] = useState(existing?.lengthCm?.toString() ?? '');
+  const [weightKg, setWeightKg] = useState(existing?.weightKg?.toString() ?? '');
+  const [baitRig, setBaitRig] = useState(existing?.baitRig ?? '');
+  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const existingPhotoUrl = usePhotoUrl(removePhoto ? null : existing?.photoId ?? null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!photo) return setPreviewUrl(null);
+    const url = URL.createObjectURL(photo);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  const spot = spots.find((s) => s.id === spotId);
+  const knownSpecies = Array.from(new Set([...(spot?.targetSpecies ?? []), ...catches.map((c) => c.species)])).filter(Boolean);
+
+  if (catchId && !existing) {
+    return (
+      <>
+        <BackLink href="#/log">Catches</BackLink>
+        <p>Catch not found.</p>
+      </>
+    );
+  }
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      setPhoto(await downscale(f));
+      setRemovePhoto(false);
+    } catch {
+      setError('Could not read that photo.');
+    }
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!spot) return setError('Pick a spot (add one on the Spots tab first).');
+    if (!species.trim()) return setError('What did you catch?');
+    if (!dateTime) return setError('Set the date and time.');
+    const num = (s: string) => (s.trim() === '' || !Number.isFinite(Number(s)) ? null : Number(s));
+    setSaving(true);
+    setError('');
+
+    let photoId = existing?.photoId ?? null;
+    try {
+      if ((photo || removePhoto) && photoId) {
+        await deletePhoto(photoId);
+        photoId = null;
+      }
+      if (photo) {
+        photoId = uid();
+        await putPhoto(photoId, photo);
+      }
+    } catch {
+      setError('Could not save the photo (storage may be full). The catch was not saved.');
+      setSaving(false);
+      return;
+    }
+
+    // Auto-attach the conditions for that hour. Re-fetch if time or spot changed.
+    let conditions = existing?.conditions ?? null;
+    let conditionsNote: string | undefined = existing?.conditionsNote;
+    const changed = !existing || existing.dateTime.slice(0, 13) !== dateTime.slice(0, 13) || existing.spotId !== spotId;
+    if (changed || !conditions) {
+      try {
+        conditions = await getConditionsAt(spot, dateTime);
+        conditionsNote = conditions ? undefined : 'No forecast available for that time.';
+      } catch (err) {
+        conditions = null;
+        conditionsNote = `Conditions not attached (${err instanceof Error ? err.message : 'offline'}).`;
+      }
+    }
+
+    const entry: CatchEntry = {
+      id: existing?.id ?? uid(),
+      dateTime,
+      spotId,
+      species: species.trim(),
+      lengthCm: num(lengthCm),
+      weightKg: num(weightKg),
+      baitRig: baitRig.trim(),
+      notes: notes.trim(),
+      photoId,
+      conditions,
+      conditionsNote,
+    };
+    setCatches((prev) => (existing ? prev.map((c) => (c.id === entry.id ? entry : c)) : [entry, ...prev]));
+    go('/log');
+  };
+
+  const remove = async () => {
+    if (!existing || !confirm('Delete this catch?')) return;
+    if (existing.photoId) await deletePhoto(existing.photoId).catch(() => undefined);
+    setCatches((prev) => prev.filter((c) => c.id !== existing.id));
+    go('/log');
+  };
+
+  const shownPhoto = previewUrl ?? existingPhotoUrl;
+
+  return (
+    <>
+      <BackLink href="#/log">Catches</BackLink>
+      <h1>{existing ? 'Edit catch' : 'Log a catch'}</h1>
+      <form className="form" onSubmit={submit}>
+        <Field label="Date & time">
+          <input type="datetime-local" value={dateTime} onChange={(e) => setDateTime(e.target.value)} />
+        </Field>
+        <Field label="Spot">
+          <select value={spotId} onChange={(e) => setSpotId(e.target.value)}>
+            {spots.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Species">
+          <input list="species-list" value={species} onChange={(e) => setSpecies(e.target.value)} placeholder="e.g. Snapper" />
+          <datalist id="species-list">
+            {knownSpecies.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        </Field>
+        {knownSpecies.length > 0 && (
+          <div className="chips">
+            {knownSpecies.slice(0, 8).map((s) => (
+              <button type="button" key={s} className={`chip tap${species === s ? ' on' : ''}`} onClick={() => setSpecies(s)}>
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="two-col">
+          <Field label="Length (cm)">
+            <input inputMode="decimal" value={lengthCm} onChange={(e) => setLengthCm(e.target.value)} />
+          </Field>
+          <Field label="Weight (kg)">
+            <input inputMode="decimal" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} />
+          </Field>
+        </div>
+        <Field label="Bait / rig">
+          <input value={baitRig} onChange={(e) => setBaitRig(e.target.value)} placeholder="Pilchard on 2-hook snell" />
+        </Field>
+        <Field label="Notes">
+          <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+
+        <div className="field">
+          <span className="field-label">Photo</span>
+          {shownPhoto && <img className="photo-preview" src={shownPhoto} alt="Catch" />}
+          <div className="toolbar">
+            <label className="btn">
+              📷 {shownPhoto ? 'Replace photo' : 'Add photo'}
+              <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+            </label>
+            {shownPhoto && (
+              <button type="button" className="btn" onClick={() => { setPhoto(null); setRemovePhoto(true); }}>
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+
+        <p className="muted small">Weather, wind, pressure and waves for that hour are attached automatically when you save.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn primary block" type="submit" disabled={saving}>
+          {saving ? 'Saving…' : 'Save catch'}
+        </button>
+        {existing && (
+          <button type="button" className="btn danger block" onClick={remove}>Delete catch</button>
+        )}
+      </form>
+    </>
+  );
+}

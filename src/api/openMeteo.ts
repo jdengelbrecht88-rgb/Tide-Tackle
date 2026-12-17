@@ -1,0 +1,155 @@
+import type { DayAstro, Forecast, HourConditions, Spot } from '../types';
+import { activeTideProvider } from '../adapters/tides';
+import { KEYS, load, save } from '../lib/storage';
+import { localToMs, todayMelbourne } from '../lib/time';
+
+const TZ = 'Australia/Melbourne';
+const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
+const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine';
+const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+const HOURLY_WEATHER = 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl';
+const HOURLY_MARINE = 'wave_height,wave_period';
+
+interface WeatherResponse {
+  hourly: {
+    time: string[];
+    temperature_2m: (number | null)[];
+    precipitation: (number | null)[];
+    wind_speed_10m: (number | null)[];
+    wind_direction_10m: (number | null)[];
+    wind_gusts_10m: (number | null)[];
+    pressure_msl: (number | null)[];
+  };
+  daily?: { time: string[]; sunrise: string[]; sunset: string[] };
+}
+
+interface MarineResponse {
+  hourly: { time: string[]; wave_height: (number | null)[]; wave_period: (number | null)[] };
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    let reason = `${res.status} ${res.statusText}`;
+    try {
+      const body = await res.json();
+      if (body?.reason) reason = body.reason;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(reason);
+  }
+  return res.json() as Promise<T>;
+}
+
+function qs(params: Record<string, string | number>): string {
+  return new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
+}
+
+function merge(w: WeatherResponse, m: MarineResponse | null): HourConditions[] {
+  const marineByTime = new Map<string, number>();
+  m?.hourly.time.forEach((t, i) => marineByTime.set(t, i));
+  return w.hourly.time.map((time, i) => {
+    const mi = marineByTime.get(time);
+    return {
+      time,
+      temperatureC: w.hourly.temperature_2m[i],
+      windKmh: w.hourly.wind_speed_10m[i],
+      windGustKmh: w.hourly.wind_gusts_10m[i],
+      windDirDeg: w.hourly.wind_direction_10m[i],
+      precipMm: w.hourly.precipitation[i],
+      pressureHpa: w.hourly.pressure_msl[i],
+      waveHeightM: mi != null && m ? m.hourly.wave_height[mi] : null,
+      wavePeriodS: mi != null && m ? m.hourly.wave_period[mi] : null,
+    };
+  });
+}
+
+/**
+ * Waves for coastal spots. Rivers are skipped: the Marine API snaps to the
+ * nearest sea grid cell, so a river spot would otherwise show bay swell.
+ */
+async function fetchMarine(spot: Spot, extra: Record<string, string | number>): Promise<MarineResponse | null> {
+  if (spot.type === 'river') return null;
+  try {
+    const m = await getJson<MarineResponse>(
+      `${MARINE_URL}?${qs({ latitude: spot.lat, longitude: spot.lon, hourly: HOURLY_MARINE, timezone: TZ, ...extra })}`,
+    );
+    return m.hourly.wave_height.some((v) => v != null) ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchForecast(spot: Spot): Promise<Forecast> {
+  const common = { latitude: spot.lat, longitude: spot.lon, timezone: TZ, forecast_days: 7 };
+  const [weather, marine, tides] = await Promise.all([
+    getJson<WeatherResponse>(
+      `${FORECAST_URL}?${qs({ ...common, hourly: HOURLY_WEATHER, daily: 'sunrise,sunset', wind_speed_unit: 'kmh' })}`,
+    ),
+    fetchMarine(spot, { forecast_days: 7 }),
+    activeTideProvider.getTides(spot, 7).catch((e) => {
+      console.warn('Tide provider failed', e);
+      return [];
+    }),
+  ]);
+  const days: DayAstro[] = (weather.daily?.time ?? []).map((date, i) => ({
+    date,
+    sunrise: weather.daily!.sunrise[i],
+    sunset: weather.daily!.sunset[i],
+  }));
+  return {
+    spotId: spot.id,
+    fetchedAt: Date.now(),
+    hours: merge(weather, marine),
+    days,
+    tides,
+    marineAvailable: marine != null,
+    tideSource: activeTideProvider.name === 'none' ? null : activeTideProvider.name,
+  };
+}
+
+/** Cached forecast: returns the cached copy if it's under an hour old, otherwise refetches. Falls back to stale cache offline. */
+export async function getForecast(spot: Spot, force = false): Promise<{ forecast: Forecast; stale: boolean }> {
+  const key = KEYS.forecastCache(spot.id);
+  const cached = load<Forecast | null>(key, null);
+  const fresh = cached && cached.spotId === spot.id && Date.now() - cached.fetchedAt < CACHE_TTL_MS;
+  if (cached && fresh && !force) return { forecast: cached, stale: false };
+  try {
+    const forecast = await fetchForecast(spot);
+    save(key, forecast);
+    return { forecast, stale: false };
+  } catch (e) {
+    if (cached) return { forecast: cached, stale: true };
+    throw e;
+  }
+}
+
+export function getCachedForecast(spotId: string): Forecast | null {
+  return load<Forecast | null>(KEYS.forecastCache(spotId), null);
+}
+
+/**
+ * Conditions for one hour at a spot — used to auto-attach weather to a catch.
+ * Uses the cached forecast when it covers the time; otherwise asks Open-Meteo
+ * for that date (recent past/near future via the forecast API, older dates via
+ * the historical archive).
+ */
+export async function getConditionsAt(spot: Spot, dateTime: string): Promise<HourConditions | null> {
+  const hourKey = dateTime.slice(0, 13) + ':00';
+  const cached = getCachedForecast(spot.id)?.hours.find((h) => h.time === hourKey);
+  if (cached) return cached;
+
+  const date = dateTime.slice(0, 10);
+  const daysAgo = (localToMs(todayMelbourne()) - localToMs(date)) / 86400000;
+  if (daysAgo < -15) return null; // too far in the future to forecast
+  const params = { latitude: spot.lat, longitude: spot.lon, timezone: TZ, start_date: date, end_date: date };
+  const base = daysAgo > 85 ? ARCHIVE_URL : FORECAST_URL;
+  const weather = await getJson<WeatherResponse>(
+    `${base}?${qs({ ...params, hourly: HOURLY_WEATHER, wind_speed_unit: 'kmh' })}`,
+  );
+  const marine = daysAgo <= 85 ? await fetchMarine(spot, { start_date: date, end_date: date }) : null;
+  return merge(weather, marine).find((h) => h.time === hourKey) ?? null;
+}
