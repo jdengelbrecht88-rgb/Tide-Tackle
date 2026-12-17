@@ -3,13 +3,13 @@
 A mobile-friendly fishing companion for recreational anglers in Victoria, Australia.
 It runs in the browser, needs no login and keeps everything on your device.
 
-- **Spots**: add, edit and delete fishing spots (pier / beach / river). Three Melbourne spots are seeded on first run: St Kilda Pier, Brighton Beach and the Maribyrnong River.
+- **Spots**: add, edit and delete fishing spots (pier / beach / river), as a list or on a **map** (free OpenStreetMap maps, no API key). Press and hold the map to add a spot there. When you add a spot from the map or with "Use my current location", the app suggests the place's name and type, which you can edit. Three Melbourne spots are seeded on first run: St Kilda Pier, Brighton Beach and the Maribyrnong River.
 - **Conditions**: a 7-day hourly forecast from [Open-Meteo](https://open-meteo.com) (wind speed, direction and gusts, rain, temperature, pressure) plus the [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api) (wave height and period). It also shows sunrise, sunset and the moon phase.
 - **Bite score**: a 0–100 score for every hour, the top 3 windows for each day, and a plain-English reason for each score.
 - **Catch log**: date, spot, species, length, weight, bait/rig, notes and a photo. When you save a catch, the weather for that hour is attached automatically.
 - **Stats**: catches by species, by hour of day and by wind band. Each chart has a table view.
-- **Trips**: a tackle checklist for each trip, built from a default list you can edit.
-- **Rules**: links to the VFA Recreational Fishing Guide.
+- **Tracker**: ticks off each species the first time you log one and keeps your personal best length and weight. It also lists the species you haven't caught yet. The species list is in `src/config/species.ts`.
+- **Rules**: links to the VFA Recreational Fishing Guide, plus a summary of licence requirements for every state and territory with links to each fisheries authority (`src/config/licences.ts`).
 
 The app uses a dark theme with large tap targets (at least 52 px) and a bottom tab bar, so it is easy to use one-handed on a pier.
 
@@ -66,7 +66,11 @@ The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routin
 | `src/lib/moon.ts` | Moon phase calculation (no API needed) |
 | `src/lib/storage.ts` | localStorage hooks and keys |
 | `src/lib/photos.ts` | Catch photos in IndexedDB, resized to 1024 px |
-| `src/seed.ts` | Seed spots and the default tackle checklist |
+| `src/seed.ts` | Seed spots |
+| `src/config/species.ts` | **Species on the Tracker tab** (names and aliases) |
+| `src/config/licences.ts` | Licence summary per state for the Rules tab |
+| `src/components/SpotsMap.tsx` | The map (Leaflet + OpenStreetMap tiles) |
+| `src/api/geocode.ts` | Place-name suggestions (OpenStreetMap Nominatim) |
 | `src/pages/*` | Screens |
 
 ## How the bite score works
@@ -92,6 +96,16 @@ The **top windows** come from a greedy pick. The app takes the best hour of the 
 - Forecast times are always in Australia/Melbourne time.
 - Waves are skipped for **river** spots, because the Marine API snaps to the nearest sea grid cell and would show bay swell for a river. The grid is coarse (about 5 km), so treat wave heights for bay piers as a guide only.
 - Open-Meteo's free tier is for non-commercial use and has a daily request limit. The 1-hour cache keeps a single user well under it.
+
+## Maps & place names
+
+- Map tiles come from OpenStreetMap's public tile server, and place-name suggestions come from OpenStreetMap's Nominatim service. Both are free and need no API key, but they're meant for light personal use: see the [tile policy](https://operations.osmfoundation.org/policies/tiles/) and the [Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/). If the app ever gets lots of users, switch to a commercial tile and geocoding provider.
+- A place-name lookup only sends the coordinates you're adding. Spots are still saved only on your device.
+- The map needs a connection to load tiles. Everything else about spots works offline.
+
+## Tracker species
+
+Edit `src/config/species.ts` to change the list. `aliases` are other names for the same fish (for example "Pinkie" counts as Snapper, "Squid" as Calamari), and matching ignores capital letters. Species you log that aren't on the list appear under **Other species** on the Tracker tab.
 
 ## Adding tides (WillyWeather)
 

@@ -5,15 +5,14 @@ import ConditionsPage from './pages/ConditionsPage';
 import CatchLogPage from './pages/CatchLogPage';
 import CatchForm from './pages/CatchForm';
 import StatsPage from './pages/StatsPage';
-import TripsPage from './pages/TripsPage';
-import TripDetail from './pages/TripDetail';
+import TrackerPage from './pages/TrackerPage';
 import RulesPage from './pages/RulesPage';
 
 const NAV = [
   { path: 'spots', label: 'Spots', icon: '📍' },
   { path: 'log', label: 'Catches', icon: '🎣' },
   { path: 'stats', label: 'Stats', icon: '📊' },
-  { path: 'trips', label: 'Trips', icon: '🧰' },
+  { path: 'tracker', label: 'Tracker', icon: '🏆' },
   { path: 'rules', label: 'Rules', icon: '📘' },
 ];
 
@@ -37,8 +36,8 @@ export default function App() {
     case 'stats':
       page = <StatsPage />;
       break;
-    case 'trips':
-      page = a ? <TripDetail tripId={a} /> : <TripsPage />;
+    case 'tracker':
+      page = <TrackerPage />;
       break;
     case 'rules':
       page = <RulesPage />;

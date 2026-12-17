@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { CatchEntry, Spot, Trip } from '../types';
-import { SEED_SPOTS, DEFAULT_CHECKLIST } from '../seed';
+import type { CatchEntry, Spot } from '../types';
+import { SEED_SPOTS } from '../seed';
 
 /** Local-storage keys. Bump the version suffix if the data shape changes incompatibly. */
 export const KEYS = {
   spots: 'tt.spots.v1',
   catches: 'tt.catches.v1',
-  trips: 'tt.trips.v1',
-  checklistTemplate: 'tt.checklistTemplate.v1',
   forecastCache: (spotId: string) => `tt.forecast.v1.${spotId}`,
 } as const;
 
@@ -63,8 +61,6 @@ export function useStored<T>(key: string, fallback: T): [T, (next: T | ((prev: T
 
 export const useSpots = () => useStored<Spot[]>(KEYS.spots, SEED_SPOTS);
 export const useCatches = () => useStored<CatchEntry[]>(KEYS.catches, []);
-export const useTrips = () => useStored<Trip[]>(KEYS.trips, []);
-export const useChecklistTemplate = () => useStored<string[]>(KEYS.checklistTemplate, DEFAULT_CHECKLIST);
 
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);

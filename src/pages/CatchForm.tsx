@@ -6,6 +6,7 @@ import { go, hashParams } from '../router';
 import { nowMelbourne } from '../lib/time';
 import type { CatchEntry } from '../types';
 import { BackLink, Field } from '../components/ui';
+import { TRACKED_SPECIES } from '../config/species';
 import { usePhotoUrl } from '../components/usePhotoUrl';
 
 export default function CatchForm({ catchId }: { catchId?: string }) {
@@ -36,7 +37,10 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
   }, [photo]);
 
   const spot = spots.find((s) => s.id === spotId);
+  // Quick-pick chips: this spot's targets, then species you've logged before.
   const knownSpecies = Array.from(new Set([...(spot?.targetSpecies ?? []), ...catches.map((c) => c.species)])).filter(Boolean);
+  // Type-ahead list also includes every tracker species, so names match the Tracker tab.
+  const allSpecies = Array.from(new Set([...knownSpecies, ...TRACKED_SPECIES.map((t) => t.name)]));
 
   if (catchId && !existing) {
     return (
@@ -140,7 +144,7 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
         <Field label="Species">
           <input list="species-list" value={species} onChange={(e) => setSpecies(e.target.value)} placeholder="e.g. Snapper" />
           <datalist id="species-list">
-            {knownSpecies.map((s) => (
+            {allSpecies.map((s) => (
               <option key={s} value={s} />
             ))}
           </datalist>

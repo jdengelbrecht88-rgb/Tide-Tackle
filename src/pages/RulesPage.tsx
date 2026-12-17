@@ -1,3 +1,5 @@
+import { LICENCES } from '../config/licences';
+
 const VFA_GUIDE = 'https://vfa.vic.gov.au/recreational-fishing/recreational-fishing-guide';
 const VFA_HOME = 'https://vfa.vic.gov.au/recreational-fishing';
 
@@ -9,6 +11,28 @@ export default function RulesPage() {
         <span className="big">📘 VFA Recreational Fishing Guide</span>
         <span className="muted small">Victorian Fisheries Authority — official size limits, bag limits, closed seasons and gear rules. Opens in a new tab.</span>
       </a>
+
+      <section className="card">
+        <h2>Fishing licences by state</h2>
+        <p className="muted small">Fishing interstate? Here's roughly what each state needs. Rules change, so confirm on the official site before you go.</p>
+        <ul className="licences">
+          {LICENCES.map((l) => (
+            <li key={l.code}>
+              <span className={`lic-code lic-${l.level}`} title={l.state}>{l.code}</span>
+              <span className="lic-text">
+                <strong>{l.summary}</strong>
+                <span className="muted small">{l.detail}</span>
+                <span className="lic-links small">
+                  <a href={l.site} target="_blank" rel="noopener noreferrer">{l.siteName} ↗</a>
+                  {l.extra && (
+                    <a href={l.extra.site} target="_blank" rel="noopener noreferrer">{l.extra.siteName} ↗</a>
+                  )}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="card">
         <h2>Before every trip</h2>

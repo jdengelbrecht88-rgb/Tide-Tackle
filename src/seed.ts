@@ -29,23 +29,3 @@ export const SEED_SPOTS: Spot[] = [
     notes: 'Soft plastics along the rock walls and pylons. Best on a run-out tide after rain.',
   },
 ];
-
-export const DEFAULT_CHECKLIST: string[] = [
-  'Fishing licence (GoFishVic app)',
-  'Rods & reels',
-  'Spare leader & mainline',
-  'Hooks, sinkers, swivels',
-  'Bait (in cooler)',
-  'Soft plastics / lures',
-  'Squid jigs',
-  'Landing net or gaff',
-  'Measuring ruler / brag mat',
-  'Pliers & line cutters',
-  'Bucket / keeper bag & ice',
-  'Rag & hand wipes',
-  'Head torch',
-  'Rain jacket & beanie',
-  'Sunscreen, hat & polarised sunnies',
-  'Water & snacks',
-  'Phone charged',
-];

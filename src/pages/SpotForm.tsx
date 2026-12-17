@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { KEYS, useSpots, uid } from '../lib/storage';
-import { go } from '../router';
+import { go, hashParams } from '../router';
+import { suggestPlace } from '../api/geocode';
 import type { Spot, SpotType } from '../types';
 import { BackLink, Field } from '../components/ui';
 
@@ -15,6 +16,36 @@ export default function SpotForm({ spotId }: { spotId?: string }) {
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
+  const [lookup, setLookup] = useState<'idle' | 'busy' | 'done' | 'none' | 'failed'>('idle');
+  // Only auto-fill fields the person hasn't typed in themselves.
+  const touched = useRef({ name: !!existing, type: !!existing });
+
+  const suggestFor = async (la: number, lo: number) => {
+    setLookup('busy');
+    try {
+      const s = await suggestPlace(la, lo);
+      if (!s) return setLookup('none');
+      if (!touched.current.name) setName(s.name);
+      if (s.type && !touched.current.type) setType(s.type);
+      setLookup('done');
+    } catch {
+      setLookup('failed');
+    }
+  };
+
+  // Coming from the map ("press and hold"): #/spots/new?lat=..&lon=..
+  useEffect(() => {
+    if (existing) return;
+    const p = hashParams();
+    const la = Number(p.get('lat'));
+    const lo = Number(p.get('lon'));
+    if (p.get('lat') && p.get('lon') && Number.isFinite(la) && Number.isFinite(lo)) {
+      setLat(la.toFixed(5));
+      setLon(lo.toFixed(5));
+      suggestFor(la, lo);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (spotId && !existing) {
     return (
@@ -33,6 +64,7 @@ export default function SpotForm({ spotId }: { spotId?: string }) {
         setLat(p.coords.latitude.toFixed(5));
         setLon(p.coords.longitude.toFixed(5));
         setLocating(false);
+        if (!existing || !touched.current.name) suggestFor(p.coords.latitude, p.coords.longitude);
       },
       (e) => {
         setError(`Couldn't get location: ${e.message}`);
@@ -76,11 +108,21 @@ export default function SpotForm({ spotId }: { spotId?: string }) {
       <h1>{existing ? 'Edit spot' : 'New spot'}</h1>
       <form className="form" onSubmit={submit}>
         <Field label="Name">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Altona Pier" />
+          <input
+            value={name}
+            onChange={(e) => {
+              touched.current.name = true;
+              setName(e.target.value);
+            }}
+            placeholder="e.g. Altona Pier"
+          />
         </Field>
         <div className="seg" role="radiogroup" aria-label="Spot type">
           {(['pier', 'beach', 'river'] as SpotType[]).map((t) => (
-            <button type="button" key={t} role="radio" aria-checked={type === t} className={type === t ? 'on' : ''} onClick={() => setType(t)}>
+            <button type="button" key={t} role="radio" aria-checked={type === t} className={type === t ? 'on' : ''} onClick={() => {
+                touched.current.type = true;
+                setType(t);
+              }}>
               {t[0].toUpperCase() + t.slice(1)}
             </button>
           ))}
@@ -96,6 +138,10 @@ export default function SpotForm({ spotId }: { spotId?: string }) {
         <button type="button" className="btn" onClick={useMyLocation} disabled={locating}>
           {locating ? 'Finding you…' : '📡 Use my current location'}
         </button>
+        {lookup === 'busy' && <p className="muted small" role="status">Looking up the place name…</p>}
+        {lookup === 'done' && <p className="muted small" role="status">Name and type suggested from OpenStreetMap — change them if you like.</p>}
+        {lookup === 'none' && <p className="muted small" role="status">No place name found here — type one in.</p>}
+        {lookup === 'failed' && <p className="muted small" role="status">Couldn't look up a place name (offline?) — type one in.</p>}
         <Field label="Target species" hint="Comma separated">
           <input value={species} onChange={(e) => setSpecies(e.target.value)} placeholder="Snapper, Whiting, Calamari" />
         </Field>

@@ -61,18 +61,3 @@ export interface CatchEntry {
   conditions: HourConditions | null;
   conditionsNote?: string;
 }
-
-export interface ChecklistItem {
-  id: string;
-  label: string;
-  checked: boolean;
-}
-
-export interface Trip {
-  id: string;
-  name: string;
-  date: string; // YYYY-MM-DD
-  spotId: string | null;
-  items: ChecklistItem[];
-  createdAt: number;
-}
