@@ -14,6 +14,8 @@ describe('tracker', () => {
     expect(matchSpecies('  Pinkie ', TRACKED_SPECIES)).toBe('Snapper');
     expect(matchSpecies('squid', TRACKED_SPECIES)).toBe('Calamari');
     expect(matchSpecies('Blue Groper', TRACKED_SPECIES)).toBeNull();
+    expect(matchSpecies('yellowbelly', TRACKED_SPECIES)).toBe('Golden Perch');
+    expect(matchSpecies('Chinook Salmon', TRACKED_SPECIES)).toBe('Chinook Salmon');
   });
 
   it('ticks off caught species with first catch and personal bests', () => {

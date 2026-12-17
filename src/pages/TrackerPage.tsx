@@ -1,6 +1,6 @@
 import { useCatches, useSpots } from '../lib/storage';
 import { buildTracker, type CaughtSpecies } from '../lib/tracker';
-import { TRACKED_SPECIES } from '../config/species';
+import { SPECIES_GROUPS, TRACKED_SPECIES } from '../config/species';
 import { formatDate } from '../lib/time';
 
 export default function TrackerPage() {
@@ -40,15 +40,24 @@ export default function TrackerPage() {
       </ul>
 
       <h2>Still to catch · {todo.length}</h2>
-      <ul className="list tracker-list">
-        {todo.map((s) => (
-          <li key={s.name} className="todo-row">
-            <span className="tick-empty" aria-hidden />
-            <span className="todo-name">{s.name}</span>
-            <span className="muted small">{s.where}</span>
-          </li>
-        ))}
-      </ul>
+      {SPECIES_GROUPS.map((g) => {
+        const inGroup = todo.filter((s) => s.group === g);
+        if (inGroup.length === 0) return null;
+        return (
+          <section key={g}>
+            <h3 className="tracker-group">{g} · {inGroup.length}</h3>
+            <ul className="list tracker-list">
+              {inGroup.map((s) => (
+                <li key={s.name} className="todo-row">
+                  <span className="tick-empty" aria-hidden />
+                  <span className="todo-name">{s.name}</span>
+                  <span className="muted small">{s.where}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
 
       {others.length > 0 && (
         <>

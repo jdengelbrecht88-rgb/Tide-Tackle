@@ -231,6 +231,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .caught-main { flex: 1; min-width: 0; display: grid; }
 .caught-pb { display: grid; text-align: right; flex: 0 0 auto; }
 .todo-name { flex: 1; }
+.tracker-group { font-size: 0.95rem; color: var(--text-2); margin: 1rem 0 0.4rem; font-weight: 600; }
 
 /* Licences */
 .licences { list-style: none; padding: 0; margin: 0.6rem 0 0; display: grid; }

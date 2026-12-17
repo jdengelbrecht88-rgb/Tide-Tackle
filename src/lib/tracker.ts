@@ -20,10 +20,9 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 /** Map a logged species name to its tracked species name (via name or alias), if any. */
 export function matchSpecies(logged: string, list: TrackedSpecies[]): string | null {
   const n = norm(logged);
-  for (const sp of list) {
-    if (norm(sp.name) === n || sp.aliases?.some((a) => norm(a) === n)) return sp.name;
-  }
-  return null;
+  const exact = list.find((sp) => norm(sp.name) === n);
+  if (exact) return exact.name;
+  return list.find((sp) => sp.aliases?.some((a) => norm(a) === n))?.name ?? null;
 }
 
 function summarise(name: string, entries: CatchEntry[]): CaughtSpecies {
