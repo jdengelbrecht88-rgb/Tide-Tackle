@@ -43,6 +43,18 @@ npm run preview   # serve the production build
 
 `dist/` is a plain static site and works on any static host (Netlify, GitHub Pages, Cloudflare Pages and so on). Routing uses the URL hash (`#/spots`), so the host needs no rewrite rules. On a phone, use "Add to Home Screen" to get a full-screen app.
 
+## Use it on your phone (GitHub Pages)
+
+Every push to `main` runs `.github/workflows/deploy.yml`. The workflow runs the tests, builds the app and publishes it to:
+
+**https://jdengelbrecht88-rgb.github.io/Tide-Tackle/**
+
+One-time setup on GitHub: go to **Settings → Pages** and set **Source** to **GitHub Actions**. Progress shows on the repo's **Actions** tab.
+
+On your phone, open the link, then choose **Share → Add to Home Screen** (Safari) or **⋮ → Add to Home screen** (Chrome) to get a full-screen app icon. Your data stays in that phone's browser storage. Nothing is uploaded, and each person who opens the link gets their own empty copy.
+
+The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routing, so the same `dist/` folder works at any address.
+
 ## Where things live
 
 | Path | What |

@@ -1,9 +1,9 @@
 {
   "name": "Tide & Tackle",
   "short_name": "Tide&Tackle",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#0b1620",
   "theme_color": "#0b1620",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }
