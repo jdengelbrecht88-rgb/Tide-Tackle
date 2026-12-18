@@ -149,6 +149,10 @@ Signing in backs up spots, catches and photos to your own Supabase project and k
 - **Privacy:** row-level security keeps each person's data private to them. Nothing is shared unless you share it to the family feed, and only with family.
 - **Code:** `src/lib/sync.ts` (engine), `src/lib/remote.ts` (Supabase calls), `src/lib/cloud.ts` (sign-in and scheduling), `src/components/CloudCard.tsx` (UI), `src/config/cloud.ts` (project URL and key).
 
+## Logging where you caught it
+
+Pick one of your spots, or tap **📍 Use my location** to use where you're standing. The app looks up a place name (you can change it) and attaches the weather for that spot and hour. The catch keeps that place without adding it to your Spots list; tap **Save as a spot** if you want it there too. Code: `src/lib/place.ts`.
+
 ## Family feed
 
 The **Family** tab shows catches the family has shared, newest first, with comments and reactions (🎣 👏 😮 😂). It needs cloud sync.

@@ -3,7 +3,8 @@ import { KEYS, useStored } from '../lib/storage';
 import { useCloud } from '../lib/cloud';
 import { useFeed } from '../lib/feed';
 import { compass, formatDate, formatTime } from '../lib/time';
-import type { CatchEntry, Spot } from '../types';
+import type { CatchEntry } from '../types';
+import { placeName } from '../lib/place';
 import { usePhotoUrl } from '../components/usePhotoUrl';
 
 export default function CatchLogPage() {
@@ -20,7 +21,7 @@ export default function CatchLogPage() {
       {sorted.length === 0 && <p className="muted">No catches yet. Tight lines!</p>}
       <ul className="list">
         {sorted.map((c) => (
-          <CatchCard key={c.id} c={c} spot={spots.find((s) => s.id === c.spotId)} />
+          <CatchCard key={c.id} c={c} where={placeName(c, spots)} />
         ))}
       </ul>
       <p className="footer-link">
@@ -49,7 +50,7 @@ function BackupNudge() {
   );
 }
 
-function CatchCard({ c, spot }: { c: CatchEntry; spot?: Spot }) {
+function CatchCard({ c, where }: { c: CatchEntry; where: string }) {
   const photo = usePhotoUrl(c.photoId);
   const shared = useFeed().mySharedCatchIds.includes(c.id);
   const k = c.conditions;
@@ -64,7 +65,7 @@ function CatchCard({ c, spot }: { c: CatchEntry; spot?: Spot }) {
               {shared && <span className="shared-pill">👪 Shared</span>}
             </h2>
             <div className="muted small">
-              {formatDate(c.dateTime)} · {formatTime(c.dateTime)} · {spot?.name ?? 'Deleted spot'}
+              {formatDate(c.dateTime)} · {formatTime(c.dateTime)} · {c.place ? '📍 ' : ''}{where}
             </div>
             <div className="small">
               {[c.lengthCm != null && `${c.lengthCm} cm`, c.weightKg != null && `${c.weightKg} kg`, c.baitRig].filter(Boolean).join(' · ')}

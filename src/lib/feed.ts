@@ -14,7 +14,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { friendly, getClient, getCloud, subscribeCloud } from './cloud';
 import { getPhoto } from './photos';
-import type { CatchEntry, Spot, SpotType } from '../types';
+import type { CatchEntry, CatchPlace, SpotType } from '../types';
 import { roughArea } from '../config/regions';
 
 export const REACTIONS = ['🎣', '👏', '😮', '😂'] as const;
@@ -300,7 +300,7 @@ export async function myPostFor(catchId: string): Promise<FeedPost | null> {
 }
 
 /** Share a catch to the feed, or update it if it's already there. */
-export async function shareCatch(c: CatchEntry, spot: Spot | undefined, opts: ShareOptions): Promise<void> {
+export async function shareCatch(c: CatchEntry, spot: CatchPlace | undefined, opts: ShareOptions): Promise<void> {
   const uid = need();
   const client = await getClient();
   const existing = await myPostFor(c.id);

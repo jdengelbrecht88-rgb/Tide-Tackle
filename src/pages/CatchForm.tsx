@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { deleteCatch, saveCatch, useCatches, useSpots, uid } from '../lib/records';
+import { deleteCatch, saveCatch, saveSpot, useCatches, useSpots, uid } from '../lib/records';
+import { currentPosition, placeAsSpot } from '../lib/place';
+import { suggestPlace } from '../api/geocode';
 import { getConditionsAt } from '../api/openMeteo';
 import { deletePhoto, downscale, putPhoto } from '../lib/photos';
 import { go, hashParams } from '../router';
 import { nowMelbourne } from '../lib/time';
-import type { CatchEntry } from '../types';
+import type { CatchEntry, CatchPlace, Spot } from '../types';
 import { BackLink, Field } from '../components/ui';
 import { useCloud } from '../lib/cloud';
 import { unshareCatch, useFeed } from '../lib/feed';
@@ -21,6 +23,8 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
 
   const [dateTime, setDateTime] = useState(existing?.dateTime ?? nowMelbourne());
   const [spotId, setSpotId] = useState(existing?.spotId ?? presetSpot ?? spots[0]?.id ?? '');
+  const [place, setPlace] = useState<CatchPlace | null>(existing?.place ?? null);
+  const [locating, setLocating] = useState(false);
   const [species, setSpecies] = useState(existing?.species ?? '');
   const [lengthCm, setLengthCm] = useState(existing?.lengthCm?.toString() ?? '');
   const [weightKg, setWeightKg] = useState(existing?.weightKg?.toString() ?? '');
@@ -55,6 +59,28 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
     );
   }
 
+  const locateMe = async () => {
+    setLocating(true);
+    setError('');
+    try {
+      const { lat, lon } = await currentPosition();
+      const near = await suggestPlace(lat, lon).catch(() => null);
+      setPlace({ name: near?.name ?? 'My location', lat, lon, type: near?.type ?? null });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const saveAsSpot = async () => {
+    if (!place?.name.trim()) return setError('Give this place a name first.');
+    const s: Spot = { id: uid(), name: place.name.trim(), lat: place.lat, lon: place.lon, type: place.type ?? 'beach', targetSpecies: [], notes: '' };
+    await saveSpot(s);
+    setSpotId(s.id);
+    setPlace(null);
+  };
+
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     try {
@@ -67,7 +93,8 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!spot) return setError('Pick a spot (add one on the Spots tab first).');
+    if (!place && !spot) return setError('Pick a spot, or tap “Use my location”.');
+    if (place && !place.name.trim()) return setError('Give this place a name.');
     if (!species.trim()) return setError('What did you catch?');
     if (!dateTime) return setError('Set the date and time.');
     const num = (s: string) => (s.trim() === '' || !Number.isFinite(Number(s)) ? null : Number(s));
@@ -93,10 +120,13 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
     // Auto-attach the conditions for that hour. Re-fetch if time or spot changed.
     let conditions = existing?.conditions ?? null;
     let conditionsNote: string | undefined = existing?.conditionsNote;
-    const changed = !existing || existing.dateTime.slice(0, 13) !== dateTime.slice(0, 13) || existing.spotId !== spotId;
+    const samePlace = place
+      ? existing?.place?.lat === place.lat && existing?.place?.lon === place.lon
+      : !existing?.place && existing?.spotId === spotId;
+    const changed = !existing || existing.dateTime.slice(0, 13) !== dateTime.slice(0, 13) || !samePlace;
     if (changed || !conditions) {
       try {
-        conditions = await getConditionsAt(spot, dateTime);
+        conditions = await getConditionsAt(place ? placeAsSpot(place, existing?.id ?? 'new') : spot!, dateTime);
         conditionsNote = conditions ? undefined : 'No forecast available for that time.';
       } catch (err) {
         conditions = null;
@@ -107,7 +137,8 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
     const entry: CatchEntry = {
       id: existing?.id ?? uid(),
       dateTime,
-      spotId,
+      spotId: place ? '' : spotId,
+      ...(place ? { place: { ...place, name: place.name.trim() } } : {}),
       species: species.trim(),
       lengthCm: num(lengthCm),
       weightKg: num(weightKg),
@@ -140,13 +171,34 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
         <Field label="Date & time">
           <input type="datetime-local" value={dateTime} onChange={(e) => setDateTime(e.target.value)} />
         </Field>
-        <Field label="Spot">
-          <select value={spotId} onChange={(e) => setSpotId(e.target.value)}>
-            {spots.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
-        </Field>
+        {place ? (
+          <div className="field">
+            <span className="field-label">Where</span>
+            <div className="place-card">
+              <input aria-label="Place name" value={place.name} onChange={(e) => setPlace({ ...place, name: e.target.value })} maxLength={120} />
+              <div className="muted small">📍 {place.lat.toFixed(5)}, {place.lon.toFixed(5)}</div>
+              <div className="toolbar">
+                <button type="button" className="btn" onClick={() => void saveAsSpot()}>＋ Save as a spot</button>
+                <button type="button" className="btn" onClick={() => setPlace(null)} disabled={spots.length === 0}>Pick a spot instead</button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <Field label="Spot">
+            {spots.length > 0 && (
+              <select value={spotId} onChange={(e) => setSpotId(e.target.value)}>
+                {spots.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+        {!place && (
+          <button type="button" className="btn block" onClick={() => void locateMe()} disabled={locating}>
+            {locating ? 'Finding you…' : '📍 Use my location'}
+          </button>
+        )}
         <Field label="Species">
           <input list="species-list" value={species} onChange={(e) => setSpecies(e.target.value)} placeholder="e.g. Snapper" />
           <datalist id="species-list">

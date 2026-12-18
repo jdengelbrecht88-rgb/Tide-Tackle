@@ -4,6 +4,7 @@ import { usePhotoUrl } from '../components/usePhotoUrl';
 import { useCloud } from '../lib/cloud';
 import { deletePost, myPostFor, shareCatch, useFeed, type FeedPost } from '../lib/feed';
 import { useCatches, useSpots } from '../lib/records';
+import { placeOf } from '../lib/place';
 import { go } from '../router';
 import { formatDate } from '../lib/time';
 import { NameCard } from './FamilyPage';
@@ -13,7 +14,8 @@ export default function SharePage({ catchId }: { catchId: string }) {
   const cloud = useCloud();
   const feed = useFeed();
   const c = useCatches().find((x) => x.id === catchId);
-  const spot = useSpots().find((s) => s.id === c?.spotId);
+  const spots = useSpots();
+  const spot = c ? placeOf(c, spots) ?? undefined : undefined;
   const photo = usePhotoUrl(c?.photoId ?? null);
 
   const [existing, setExisting] = useState<FeedPost | null | undefined>(undefined);
@@ -112,7 +114,7 @@ export default function SharePage({ catchId }: { catchId: string }) {
         <h2 className="post-species">{c.species}</h2>
         <div className="small muted">
           {formatDate(c.dateTime)}
-          {spot && includeSpot && ` · ${SPOT_ICON[spot.type]} ${spot.name}`}
+          {spot && includeSpot && ` · ${spot.type ? SPOT_ICON[spot.type] : '📍'} ${spot.name}`}
         </div>
         {size && <div className="small">{size}</div>}
         {caption.trim() && <p className="post-caption">{caption.trim()}</p>}

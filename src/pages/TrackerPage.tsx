@@ -1,3 +1,5 @@
+import { placeName } from '../lib/place';
+import type { CatchEntry } from '../types';
 import { useCatches, useSpots } from '../lib/records';
 import { buildTracker, type CaughtSpecies } from '../lib/tracker';
 import { SPECIES_GROUPS, TRACKED_SPECIES } from '../config/species';
@@ -8,7 +10,7 @@ export default function TrackerPage() {
   const spots = useSpots();
   const { caught, todo, others } = buildTracker(catches, TRACKED_SPECIES);
   const total = TRACKED_SPECIES.length;
-  const spotName = (id: string) => spots.find((s) => s.id === id)?.name ?? 'Deleted spot';
+  const spotName = (c: CatchEntry) => placeName(c, spots);
 
   return (
     <>
@@ -76,7 +78,7 @@ export default function TrackerPage() {
   );
 }
 
-function CaughtRow({ c, spotName }: { c: CaughtSpecies; spotName: (id: string) => string }) {
+function CaughtRow({ c, spotName }: { c: CaughtSpecies; spotName: (c: CatchEntry) => string }) {
   const pb = [c.bestLength && `${c.bestLength.lengthCm} cm`, c.bestWeight && `${c.bestWeight.weightKg} kg`].filter(Boolean).join(' · ');
   return (
     <li className="caught-row">
@@ -88,7 +90,7 @@ function CaughtRow({ c, spotName }: { c: CaughtSpecies; spotName: (id: string) =
       <span className="caught-main">
         <strong>{c.name}</strong>
         <span className="muted small">
-          First: {formatDate(c.first.dateTime)} · {spotName(c.first.spotId)}
+          First: {formatDate(c.first.dateTime)} · {spotName(c.first)}
           {c.count > 1 && ` · ${c.count} caught`}
         </span>
       </span>

@@ -60,4 +60,13 @@ export interface CatchEntry {
   photoId: string | null;
   conditions: HourConditions | null;
   conditionsNote?: string;
+  /** Where it was caught, when that isn't one of your spots ("Use my location"). Takes priority over spotId. */
+  place?: CatchPlace | null;
+}
+
+export interface CatchPlace {
+  name: string;
+  lat: number;
+  lon: number;
+  type: SpotType | null;
 }
