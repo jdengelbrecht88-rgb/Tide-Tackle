@@ -7,6 +7,7 @@ import CatchForm from './pages/CatchForm';
 import StatsPage from './pages/StatsPage';
 import TrackerPage from './pages/TrackerPage';
 import RulesPage from './pages/RulesPage';
+import AppBanners from './components/AppBanners';
 
 const NAV = [
   { path: 'spots', label: 'Spots', icon: '📍' },
@@ -48,7 +49,10 @@ export default function App() {
 
   return (
     <div className="app">
-      <main className="content">{page}</main>
+      <main className="content">
+        <AppBanners showInstall={section === 'spots' && !a} />
+        {page}
+      </main>
       <nav className="bottom-nav" aria-label="Main">
         {NAV.map((n) => (
           <a key={n.path} href={`#/${n.path}`} className={section === n.path ? 'active' : ''} aria-current={section === n.path ? 'page' : undefined}>

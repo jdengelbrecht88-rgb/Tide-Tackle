@@ -7,6 +7,7 @@ export const KEYS = {
   spots: 'tt.spots.v1',
   catches: 'tt.catches.v1',
   forecastCache: (spotId: string) => `tt.forecast.v1.${spotId}`,
+  installDismissed: 'tt.installDismissed.v1',
 } as const;
 
 export function load<T>(key: string, fallback: T): T {

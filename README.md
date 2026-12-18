@@ -41,7 +41,7 @@ npm run build     # type-check and build a static site into dist/
 npm run preview   # serve the production build
 ```
 
-`dist/` is a plain static site and works on any static host (Netlify, GitHub Pages, Cloudflare Pages and so on). Routing uses the URL hash (`#/spots`), so the host needs no rewrite rules. On a phone, use "Add to Home Screen" to get a full-screen app.
+`dist/` is a plain static site and works on any static host (Netlify, GitHub Pages, Cloudflare Pages and so on). Routing uses the URL hash (`#/spots`), so the host needs no rewrite rules. See **Install it** below for phones.
 
 ## Use it on your phone (GitHub Pages)
 
@@ -51,7 +51,27 @@ Every push to `main` runs `.github/workflows/deploy.yml`. The workflow runs the 
 
 One-time setup on GitHub: go to **Settings → Pages** and set **Source** to **GitHub Actions**. Progress shows on the repo's **Actions** tab.
 
-On your phone, open the link, then choose **Share → Add to Home Screen** (Safari) or **⋮ → Add to Home screen** (Chrome) to get a full-screen app icon. Your data stays in that phone's browser storage. Nothing is uploaded, and each person who opens the link gets their own empty copy.
+### Install it
+
+- **iPhone:** open the link in **Safari**, tap **Share**, then **Add to Home Screen**.
+- **Android:** open the link in **Chrome** and tap **Install** on the banner, or use **⋮ → Install app**.
+
+Your data stays on that phone. Nothing is uploaded, and each person who opens the link gets their own empty copy.
+
+On iPhone, the home-screen app has its own storage, separate from Safari. Catches logged in Safari won't appear in the installed app, so install it first and log from there.
+
+### Offline and updates
+
+A service worker (`sw/sw.template.js`, built into `dist/sw.js` by the plugin in `vite.config.ts`) makes the app work without signal.
+
+- **Saved for offline:**
+  - the app itself;
+  - your spots, catches and photos;
+  - the last forecast you opened for each spot;
+  - map tiles you've already viewed (up to 600; nothing is bulk-downloaded).
+- **Needs signal:** new forecasts and place-name lookups.
+
+When a new version is pushed, the app shows **"A new version is ready"** and updates when you tap **Update**. The app checks for a new version each time it comes back to the foreground. Service workers only run in production builds (`npm run build && npm run preview`), not in `npm run dev`.
 
 The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routing, so the same `dist/` folder works at any address.
 
