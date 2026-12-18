@@ -124,3 +124,10 @@ create policy "own or admin deletes feed photos" on storage.objects for delete t
 
 -- Make someone an admin (run in the SQL editor with their email):
 --   insert into public.admins (user_id) select id from auth.users where email = 'you@example.com' on conflict do nothing;
+
+-- Exact spot on posts (family only, so the spot name and position are shared).
+alter table public.posts
+  add column if not exists spot_name text check (char_length(spot_name) <= 120),
+  add column if not exists spot_lat double precision check (spot_lat is null or spot_lat between -90 and 90),
+  add column if not exists spot_lon double precision check (spot_lon is null or spot_lon between -180 and 180),
+  add column if not exists spot_type text check (spot_type is null or spot_type in ('pier', 'beach', 'river'));

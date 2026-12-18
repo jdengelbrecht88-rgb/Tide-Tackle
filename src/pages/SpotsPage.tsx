@@ -44,9 +44,6 @@ export default function SpotsPage() {
                   )}
                   <div className="card-cta">See conditions &amp; bite times →</div>
                 </a>
-                <div className="row-actions">
-                  <a className="btn" href={`#/spots/${s.id}/edit`}>Edit</a>
-                </div>
               </li>
             ))}
           </ul>

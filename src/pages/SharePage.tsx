@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BackLink, Field } from '../components/ui';
+import { BackLink, Field, SPOT_ICON } from '../components/ui';
 import { usePhotoUrl } from '../components/usePhotoUrl';
-import { roughArea } from '../config/regions';
 import { useCloud } from '../lib/cloud';
 import { deletePost, myPostFor, shareCatch, useFeed, type FeedPost } from '../lib/feed';
 import { useCatches, useSpots } from '../lib/records';
@@ -18,7 +17,7 @@ export default function SharePage({ catchId }: { catchId: string }) {
   const photo = usePhotoUrl(c?.photoId ?? null);
 
   const [existing, setExisting] = useState<FeedPost | null | undefined>(undefined);
-  const [area, setArea] = useState('');
+  const [includeSpot, setIncludeSpot] = useState(true);
   const [caption, setCaption] = useState('');
   const [includeBait, setIncludeBait] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -31,7 +30,7 @@ export default function SharePage({ catchId }: { catchId: string }) {
       .then((p) => {
         if (cancelled) return;
         setExisting(p);
-        setArea(p ? p.area ?? '' : spot ? roughArea(spot.lat, spot.lon) : '');
+        setIncludeSpot(p ? !!p.spot : true);
         setCaption(p?.caption ?? '');
         setIncludeBait(p ? !!p.bait : true);
       });
@@ -70,7 +69,7 @@ export default function SharePage({ catchId }: { catchId: string }) {
     setBusy(true);
     setError('');
     try {
-      await shareCatch(c, { area, caption, includeBait });
+      await shareCatch(c, spot, { includeSpot, caption, includeBait });
       go('/family');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -113,19 +112,22 @@ export default function SharePage({ catchId }: { catchId: string }) {
         <h2 className="post-species">{c.species}</h2>
         <div className="small muted">
           {formatDate(c.dateTime)}
-          {area.trim() && ` · ${area.trim()}`}
+          {spot && includeSpot && ` · ${SPOT_ICON[spot.type]} ${spot.name}`}
         </div>
         {size && <div className="small">{size}</div>}
         {caption.trim() && <p className="post-caption">{caption.trim()}</p>}
       </section>
 
       <form className="form" onSubmit={submit}>
-        <Field label="Where (rough area)" hint={`Your exact spot${spot ? ` (${spot.name})` : ''} is never shared unless you type it here.`}>
-          <input value={area} onChange={(e) => setArea(e.target.value)} maxLength={80} placeholder="e.g. Port Phillip Bay" />
-        </Field>
         <Field label="Caption">
           <textarea rows={3} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={1000} placeholder="How did it go?" />
         </Field>
+        {spot && (
+          <label className="check">
+            <input type="checkbox" checked={includeSpot} onChange={(e) => setIncludeSpot(e.target.checked)} />
+            <span>Show the spot ({spot.name}) so family can find it on a map</span>
+          </label>
+        )}
         {hasBait && (
           <label className="check">
             <input type="checkbox" checked={includeBait} onChange={(e) => setIncludeBait(e.target.checked)} />
@@ -133,7 +135,7 @@ export default function SharePage({ catchId }: { catchId: string }) {
           </label>
         )}
         <p className="muted small">
-          Shared with the family: {c.photoId ? 'photo, ' : ''}species, size{hasBait && includeBait ? ', bait' : ''}, the day and the area above. Not shared: your exact spot, time, weather or notes.
+          Shared with the family: {c.photoId ? 'photo, ' : ''}species, size{hasBait && includeBait ? ', bait' : ''}, the day{spot && includeSpot ? ' and the spot’s location' : ''}. Not shared: the time, weather or your notes.
         </p>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary block" disabled={busy || !named || existing === undefined}>

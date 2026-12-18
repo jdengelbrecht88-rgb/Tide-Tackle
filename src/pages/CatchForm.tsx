@@ -184,8 +184,12 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
           {shownPhoto && <img className="photo-preview" src={shownPhoto} alt="Catch" />}
           <div className="toolbar">
             <label className="btn">
-              📷 {shownPhoto ? 'Replace photo' : 'Add photo'}
-              <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+              📷 {shownPhoto ? 'Take a new photo' : 'Take photo'}
+              <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            <label className="btn">
+              🖼️ {shownPhoto ? 'Choose another' : 'Choose from phone'}
+              <input type="file" accept="image/*" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
             {shownPhoto && (
               <button type="button" className="btn" onClick={() => { setPhoto(null); setRemovePhoto(true); }}>

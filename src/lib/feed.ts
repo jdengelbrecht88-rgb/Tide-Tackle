@@ -6,14 +6,16 @@
  * feed still shows offline; posting, commenting and reacting need signal.
  *
  * What a post shares: the photo, species, size, bait (optional), the day it
- * was caught, a rough area you can edit, and a caption. Never the exact spot,
- * GPS position, time of day, conditions or your private notes.
+ * was caught, the spot (name and position, unless you untick it; a rough area
+ * is kept either way) and a caption. Never the time of day, conditions or
+ * your private notes.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { friendly, getClient, getCloud, subscribeCloud } from './cloud';
 import { getPhoto } from './photos';
-import type { CatchEntry } from '../types';
+import type { CatchEntry, Spot, SpotType } from '../types';
+import { roughArea } from '../config/regions';
 
 export const REACTIONS = ['🎣', '👏', '😮', '😂'] as const;
 export type Reaction = (typeof REACTIONS)[number];
@@ -35,6 +37,8 @@ export interface FeedPost {
   weightKg: number | null;
   bait: string | null;
   area: string | null;
+  /** The exact spot, if the poster included it. */
+  spot: { name: string; lat: number; lon: number; type: SpotType | null } | null;
   caption: string | null;
   caughtOn: string; // YYYY-MM-DD
   photoPath: string | null;
@@ -145,7 +149,11 @@ interface PostRow {
   id: string; user_id: string; catch_id: string; species: string;
   length_cm: number | null; weight_kg: number | null; bait: string | null; area: string | null;
   caption: string | null; caught_on: string; photo_path: string | null; created_at: string; updated_at: string;
+  spot_name: string | null; spot_lat: number | null; spot_lon: number | null; spot_type: SpotType | null;
 }
+
+const spotOf = (p: PostRow): FeedPost['spot'] =>
+  p.spot_lat != null && p.spot_lon != null ? { name: p.spot_name || 'Spot', lat: p.spot_lat, lon: p.spot_lon, type: p.spot_type } : null;
 interface CommentRow { id: string; post_id: string; user_id: string; body: string; created_at: string }
 interface ReactionRow { post_id: string; user_id: string; emoji: Reaction }
 
@@ -171,7 +179,7 @@ async function fetchPage(client: SupabaseClient, before?: string): Promise<FeedP
     id: p.id, userId: p.user_id, catchId: p.catch_id, species: p.species,
     lengthCm: p.length_cm == null ? null : Number(p.length_cm),
     weightKg: p.weight_kg == null ? null : Number(p.weight_kg),
-    bait: p.bait, area: p.area, caption: p.caption, caughtOn: p.caught_on, photoPath: p.photo_path,
+    bait: p.bait, area: p.area, spot: spotOf(p), caption: p.caption, caughtOn: p.caught_on, photoPath: p.photo_path,
     createdAt: p.created_at, updatedAt: p.updated_at,
     comments: comments.filter((x) => x.post_id === p.id).map(toComment),
     reactions: reactions.filter((x) => x.post_id === p.id).map((x) => ({ userId: x.user_id, emoji: x.emoji })),
@@ -268,7 +276,8 @@ function need(): string {
 /* ---------- Sharing a catch ---------- */
 
 export interface ShareOptions {
-  area: string;
+  /** Include the spot's name and position. */
+  includeSpot: boolean;
   caption: string;
   includeBait: boolean;
 }
@@ -285,13 +294,13 @@ export async function myPostFor(catchId: string): Promise<FeedPost | null> {
   const r = data as PostRow;
   return {
     id: r.id, userId: r.user_id, catchId: r.catch_id, species: r.species, lengthCm: r.length_cm, weightKg: r.weight_kg,
-    bait: r.bait, area: r.area, caption: r.caption, caughtOn: r.caught_on, photoPath: r.photo_path,
+    bait: r.bait, area: r.area, spot: spotOf(r), caption: r.caption, caughtOn: r.caught_on, photoPath: r.photo_path,
     createdAt: r.created_at, updatedAt: r.updated_at, comments: [], reactions: [],
   };
 }
 
 /** Share a catch to the feed, or update it if it's already there. */
-export async function shareCatch(c: CatchEntry, opts: ShareOptions): Promise<void> {
+export async function shareCatch(c: CatchEntry, spot: Spot | undefined, opts: ShareOptions): Promise<void> {
   const uid = need();
   const client = await getClient();
   const existing = await myPostFor(c.id);
@@ -313,7 +322,11 @@ export async function shareCatch(c: CatchEntry, opts: ShareOptions): Promise<voi
     length_cm: c.lengthCm,
     weight_kg: c.weightKg,
     bait: opts.includeBait && c.baitRig.trim() ? c.baitRig.trim().slice(0, 120) : null,
-    area: opts.area.trim().slice(0, 80) || null,
+    area: spot ? roughArea(spot.lat, spot.lon) || null : null,
+    spot_name: opts.includeSpot && spot ? spot.name.slice(0, 120) : null,
+    spot_lat: opts.includeSpot && spot ? spot.lat : null,
+    spot_lon: opts.includeSpot && spot ? spot.lon : null,
+    spot_type: opts.includeSpot && spot ? spot.type : null,
     caption: opts.caption.trim().slice(0, 1000) || null,
     caught_on: c.dateTime.slice(0, 10),
     photo_path: photoPath,

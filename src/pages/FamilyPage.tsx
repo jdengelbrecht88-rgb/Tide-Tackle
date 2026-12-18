@@ -4,7 +4,10 @@ import {
   REACTIONS, addComment, deleteComment, deletePost, loadOlder, markFeedSeen, nameOf, refreshFeed, setMyName,
   toggleReaction, useFeed, useFeedPhoto, type FeedComment, type FeedPost,
 } from '../lib/feed';
-import { useCatches } from '../lib/records';
+import { saveSpot, uid, useCatches, useSpots } from '../lib/records';
+import { isIOS } from '../lib/cloud';
+import { SPOT_ICON } from '../components/ui';
+import type { Spot } from '../types';
 import { formatDate } from '../lib/time';
 
 function ago(iso: string): string {
@@ -156,7 +159,7 @@ function PostCard({ post, me, canComment, isAdmin }: { post: FeedPost; me: strin
           <strong>{name}</strong>
           <span className="muted small">
             {formatDate(post.caughtOn)}
-            {post.area && ` · ${post.area}`}
+            {post.spot ? ` · ${post.spot.name}` : post.area && ` · ${post.area}`}
           </span>
         </div>
         <span className="muted small post-ago">{ago(post.createdAt)}</span>
@@ -168,6 +171,7 @@ function PostCard({ post, me, canComment, isAdmin }: { post: FeedPost; me: strin
       <h2 className="post-species">{post.species}</h2>
       {size && <div className="small">{size}</div>}
       {post.caption && <p className="post-caption">{post.caption}</p>}
+      {post.spot && <SpotRow spot={post.spot} species={post.species} by={mine ? null : nameOf(post.userId)} />}
 
       <div className="reactions" role="group" aria-label="Reactions">
         {REACTIONS.map((emoji) => {
@@ -256,5 +260,55 @@ function CommentBox({ postId, onError }: { postId: string; onError: (m: string) 
       <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment…" maxLength={1000} aria-label="Comment" enterKeyHint="send" />
       <button className="btn" disabled={busy || !text.trim()}>{busy ? '…' : 'Send'}</button>
     </form>
+  );
+}
+
+/** Within about 100 m counts as the same spot. */
+function nearby(a: { lat: number; lon: number }, b: { lat: number; lon: number }): boolean {
+  const dLat = (a.lat - b.lat) * 111_000;
+  const dLon = (a.lon - b.lon) * 111_000 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dLat, dLon) < 100;
+}
+
+function mapsUrl(s: { name: string; lat: number; lon: number }): string {
+  return isIOS()
+    ? `https://maps.apple.com/?ll=${s.lat},${s.lon}&q=${encodeURIComponent(s.name)}`
+    : `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
+}
+
+function SpotRow({ spot, species, by }: { spot: NonNullable<FeedPost['spot']>; species: string; by: string | null }) {
+  const spots = useSpots();
+  const mineAlready = spots.find((s) => nearby(s, spot));
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    setSaving(true);
+    const s: Spot = {
+      id: uid(),
+      name: spot.name,
+      lat: spot.lat,
+      lon: spot.lon,
+      type: spot.type ?? 'pier',
+      targetSpecies: [species],
+      notes: by ? `Shared by ${by}.` : '',
+    };
+    await saveSpot(s).finally(() => setSaving(false));
+  };
+  return (
+    <div className="post-spot">
+      <div className="post-spot-name">
+        <span aria-hidden>{SPOT_ICON[spot.type ?? 'pier']}</span> <strong>{spot.name}</strong>
+        <span className="muted small"> {spot.lat.toFixed(4)}, {spot.lon.toFixed(4)}</span>
+      </div>
+      <div className="post-spot-actions">
+        <a className="btn" href={mapsUrl(spot)} target="_blank" rel="noreferrer">🗺️ Open in Maps</a>
+        {mineAlready ? (
+          <a className="btn" href={`#/spots/${mineAlready.id}`}>✓ In your spots</a>
+        ) : (
+          <button type="button" className="btn" onClick={() => void save()} disabled={saving}>
+            {saving ? 'Saving…' : '＋ Save to my spots'}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
