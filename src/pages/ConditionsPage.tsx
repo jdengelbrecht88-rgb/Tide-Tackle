@@ -6,6 +6,8 @@ import { moonPhase } from '../lib/moon';
 import { compass, formatDate, formatTime, localToMs, nowMelbourne, todayMelbourne } from '../lib/time';
 import type { Forecast, HourConditions } from '../types';
 import { BackLink, ScoreBadge, SPOT_ICON } from '../components/ui';
+import TideChart from '../components/TideChart';
+import { tideDirection } from '../lib/tides';
 
 export default function ConditionsPage({ spotId }: { spotId: string }) {
   const [spots] = useSpots();
@@ -40,7 +42,10 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spotId]);
 
-  const scores = useMemo(() => (forecast ? scoreAll(forecast.hours, forecast.days) : []), [forecast]);
+  const scores = useMemo(
+    () => (forecast ? scoreAll(forecast.hours, forecast.days, undefined, forecast.tides) : []),
+    [forecast],
+  );
   const dates = forecast?.days.map((d) => d.date) ?? [];
   const selectedDay = dates.includes(day) ? day : dates[0];
   const now = nowMelbourne();
@@ -96,7 +101,7 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
         </p>
       )}
 
-      {forecast && nowIdx >= 0 && <NowCard hour={forecast.hours[nowIdx]} score={scores[nowIdx]} />}
+      {forecast && nowIdx >= 0 && <NowCard hours={forecast.hours} index={nowIdx} score={scores[nowIdx]} />}
 
       {forecast && (
         <>
@@ -139,10 +144,22 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
                   <div className="small muted">No tide data</div>
                 )
               ) : (
-                <div className="small muted">Not configured — see README (WillyWeather adapter)</div>
+                <div className="small muted">
+                  {spot.type === 'river' ? 'Not shown for river spots.' : 'No tide data for this location.'}
+                </div>
               )}
             </div>
           </section>
+
+          {forecast.tideSource && (
+            <TideChart
+              // include the next midnight so the curve runs the full day
+              hours={[...dayIdx, (dayIdx[dayIdx.length - 1] ?? -2) + 1].map((i) => forecast.hours[i]).filter(Boolean)}
+              events={tides}
+              now={selectedDay === todayMelbourne() ? now : null}
+              source={forecast.tideSource}
+            />
+          )}
 
           <h2>Best bite windows · {selectedDay && formatDate(selectedDay)}</h2>
           <ol className="list">
@@ -190,7 +207,7 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
                   </button>
                   {open && (
                     <div className="hour-detail">
-                      <ConditionsGrid h={h} />
+                      <ConditionsGrid h={h} tide={tideDirection(forecast.hours, i)} />
                       <FactorList score={s} />
                     </div>
                   )}
@@ -204,7 +221,8 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
   );
 }
 
-function NowCard({ hour, score }: { hour: HourConditions; score: HourScore }) {
+function NowCard({ hours, index, score }: { hours: HourConditions[]; index: number; score: HourScore }) {
+  const hour = hours[index];
   return (
     <section className="card now-card">
       <div className="window-head">
@@ -214,12 +232,12 @@ function NowCard({ hour, score }: { hour: HourConditions; score: HourScore }) {
         </div>
         <ScoreBadge score={score.score} large />
       </div>
-      <ConditionsGrid h={hour} />
+      <ConditionsGrid h={hour} tide={tideDirection(hours, index)} />
     </section>
   );
 }
 
-export function ConditionsGrid({ h }: { h: HourConditions }) {
+export function ConditionsGrid({ h, tide }: { h: HourConditions; tide?: 'rising' | 'falling' | null }) {
   return (
     <dl className="cond-grid">
       <div>
@@ -249,6 +267,15 @@ export function ConditionsGrid({ h }: { h: HourConditions }) {
         <dt>Period</dt>
         <dd>{h.wavePeriodS != null ? `${Math.round(h.wavePeriodS)} s` : '–'}</dd>
       </div>
+      {h.tideHeightM != null && (
+        <div>
+          <dt>Tide</dt>
+          <dd>
+            {h.tideHeightM.toFixed(2)} m
+            {tide && <small> {tide === 'rising' ? '↑ rising' : '↓ falling'}</small>}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }

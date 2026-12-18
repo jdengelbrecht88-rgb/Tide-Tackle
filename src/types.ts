@@ -21,7 +21,7 @@ export interface HourConditions {
   pressureHpa: number | null;
   waveHeightM: number | null;
   wavePeriodS: number | null;
-  /** Filled by a tide adapter, if one is configured. */
+  /** Sea level vs mean sea level (m), from Open-Meteo's model. Coastal spots only. */
   tideHeightM?: number | null;
 }
 

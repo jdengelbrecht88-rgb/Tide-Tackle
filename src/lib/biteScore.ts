@@ -1,9 +1,9 @@
 import { BITE_CONFIG, type BiteConfig } from '../config/biteScore.config';
-import type { DayAstro, HourConditions } from '../types';
+import type { DayAstro, HourConditions, TideEvent } from '../types';
 import { localToMs, minutesBetween, formatTime } from './time';
 
 export interface FactorResult {
-  key: 'lowLight' | 'wind' | 'pressure' | 'rain';
+  key: 'lowLight' | 'wind' | 'pressure' | 'rain' | 'tide';
   value: number; // 0..1
   points: number; // value * weight
   maxPoints: number;
@@ -87,21 +87,55 @@ export function rainFactor(mm: number | null, cfg: BiteConfig = BITE_CONFIG) {
   return { value: 1, text: 'No rain forecast.' };
 }
 
+/**
+ * Tide movement: fish usually feed when water is running and go quiet at
+ * slack water around the turn. Returns null when there are no tide times.
+ */
+export function tideFactor(time: string, tides: TideEvent[], cfg: BiteConfig = BITE_CONFIG) {
+  if (tides.length === 0) return null;
+  const t = localToMs(time) + 30 * 60_000; // middle of the hour
+  let nearest: TideEvent | null = null;
+  let best = Infinity;
+  let next: TideEvent | null = null;
+  for (const e of tides) {
+    const d = Math.abs(localToMs(e.time) - t) / 60_000;
+    if (d < best) {
+      best = d;
+      nearest = e;
+    }
+    if (!next && localToMs(e.time) > t) next = e;
+  }
+  // Only trust it inside the period we have tide times for.
+  if (!nearest || best > 8 * 60) return null;
+  const word = (e: TideEvent) => (e.type === 'high' ? 'high' : 'low');
+  if (best <= cfg.tide.slackWithinMin) {
+    return {
+      value: cfg.tide.slackScore,
+      text: `Slack water: ${Math.round(best)} min from ${word(nearest)} tide (${formatTime(nearest.time)}) — fish often go quiet at the turn.`,
+    };
+  }
+  const dir = next ? (next.type === 'high' ? 'Rising' : 'Falling') : 'Moving';
+  const to = next ? ` towards ${word(next)} at ${formatTime(next.time)}` : '';
+  return { value: 1, text: `${dir} tide${to} — moving water stirs up food.` };
+}
+
 export function scoreHour(
   hours: HourConditions[],
   index: number,
   astroByDate: Map<string, DayAstro>,
   cfg: BiteConfig = BITE_CONFIG,
+  tides: TideEvent[] = [],
 ): HourScore {
   const h = hours[index];
   const w = cfg.weights;
-  const totalWeight = w.lowLight + w.wind + w.pressure + w.rain + w.tide;
   const parts: Array<[FactorResult['key'], { value: number; text: string }, number]> = [
     ['lowLight', lowLightFactor(h.time, astroByDate.get(h.time.slice(0, 10)), cfg), w.lowLight],
     ['wind', windFactor(h.windKmh, cfg), w.wind],
     ['pressure', pressureFactor(hours, index, cfg), w.pressure],
     ['rain', rainFactor(h.precipMm, cfg), w.rain],
   ];
+  const tide = w.tide > 0 ? tideFactor(h.time, tides, cfg) : null;
+  if (tide) parts.push(['tide', tide, w.tide]);
   const factors: FactorResult[] = parts.map(([key, r, weight]) => ({
     key,
     value: r.value,
@@ -109,9 +143,9 @@ export function scoreHour(
     maxPoints: weight,
     text: r.text,
   }));
-  // Tide weight is reserved for the tide adapter; with no tide data it simply
-  // doesn't count (we normalise over the weights we could actually score).
-  const scoredWeight = totalWeight - w.tide;
+  // Normalise over the weights we could actually score: with no tide data
+  // (rivers, or no tide source) the tide weight simply doesn't count.
+  const scoredWeight = factors.reduce((s, f) => s + f.maxPoints, 0);
   const raw = factors.reduce((s, f) => s + f.points, 0);
   const score = scoredWeight > 0 ? Math.round((raw / scoredWeight) * 100) : 0;
   const missing: string[] = [];
@@ -120,9 +154,15 @@ export function scoreHour(
   return { time: h.time, score, factors, missing };
 }
 
-export function scoreAll(hours: HourConditions[], days: DayAstro[], cfg: BiteConfig = BITE_CONFIG): HourScore[] {
+export function scoreAll(
+  hours: HourConditions[],
+  days: DayAstro[],
+  cfg: BiteConfig = BITE_CONFIG,
+  tides: TideEvent[] = [],
+): HourScore[] {
   const astro = new Map(days.map((d) => [d.date, d]));
-  return hours.map((_, i) => scoreHour(hours, i, astro, cfg));
+  const sorted = [...tides].sort((a, b) => a.time.localeCompare(b.time));
+  return hours.map((_, i) => scoreHour(hours, i, astro, cfg, sorted));
 }
 
 /** Rating label for a score. */
@@ -147,6 +187,7 @@ const FACTOR_SHORT: Record<FactorResult['key'], { good: string; bad: string }> =
   wind: { good: 'light winds', bad: 'strong wind' },
   pressure: { good: 'a falling or steady barometer', bad: 'rising pressure' },
   rain: { good: 'dry weather', bad: 'rain' },
+  tide: { good: 'a running tide', bad: 'slack water at the tide change' },
 };
 
 function joinList(xs: string[]) {

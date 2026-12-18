@@ -1,6 +1,7 @@
 import type { DayAstro, Forecast, HourConditions, Spot } from '../types';
 import { activeTideProvider } from '../adapters/tides';
 import { KEYS, load, save } from '../lib/storage';
+import { deriveTideEvents } from '../lib/tides';
 import { localToMs, todayMelbourne } from '../lib/time';
 
 const TZ = 'Australia/Melbourne';
@@ -8,9 +9,11 @@ const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
 const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+/** tideSource label for the free modelled curve. */
+export const OPEN_METEO_TIDES = 'Open-Meteo (estimate)';
 
 const HOURLY_WEATHER = 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl';
-const HOURLY_MARINE = 'wave_height,wave_period';
+const HOURLY_MARINE = 'wave_height,wave_period,sea_level_height_msl';
 
 interface WeatherResponse {
   hourly: {
@@ -26,7 +29,12 @@ interface WeatherResponse {
 }
 
 interface MarineResponse {
-  hourly: { time: string[]; wave_height: (number | null)[]; wave_period: (number | null)[] };
+  hourly: {
+    time: string[];
+    wave_height: (number | null)[];
+    wave_period: (number | null)[];
+    sea_level_height_msl?: (number | null)[];
+  };
 }
 
 async function getJson<T>(url: string): Promise<T> {
@@ -63,12 +71,13 @@ function merge(w: WeatherResponse, m: MarineResponse | null): HourConditions[] {
       pressureHpa: w.hourly.pressure_msl[i],
       waveHeightM: mi != null && m ? m.hourly.wave_height[mi] : null,
       wavePeriodS: mi != null && m ? m.hourly.wave_period[mi] : null,
+      tideHeightM: mi != null && m ? (m.hourly.sea_level_height_msl?.[mi] ?? null) : null,
     };
   });
 }
 
 /**
- * Waves for coastal spots. Rivers are skipped: the Marine API snaps to the
+ * Waves and modelled sea level (our free tide curve) for coastal spots. Rivers are skipped: the Marine API snaps to the
  * nearest sea grid cell, so a river spot would otherwise show bay swell.
  */
 async function fetchMarine(spot: Spot, extra: Record<string, string | number>): Promise<MarineResponse | null> {
@@ -77,7 +86,8 @@ async function fetchMarine(spot: Spot, extra: Record<string, string | number>): 
     const m = await getJson<MarineResponse>(
       `${MARINE_URL}?${qs({ latitude: spot.lat, longitude: spot.lon, hourly: HOURLY_MARINE, timezone: TZ, ...extra })}`,
     );
-    return m.hourly.wave_height.some((v) => v != null) ? m : null;
+    const has = (xs?: (number | null)[]) => xs?.some((v) => v != null) ?? false;
+    return has(m.hourly.wave_height) || has(m.hourly.sea_level_height_msl) ? m : null;
   } catch {
     return null;
   }
@@ -100,14 +110,19 @@ export async function fetchForecast(spot: Spot): Promise<Forecast> {
     sunrise: weather.daily!.sunrise[i],
     sunset: weather.daily!.sunset[i],
   }));
+  const hours = merge(weather, marine);
+  // A configured provider (e.g. WillyWeather) wins; otherwise fall back to the
+  // free Open-Meteo sea-level curve and work out highs and lows from it.
+  const useProvider = tides.length > 0;
+  const modelled = useProvider ? [] : deriveTideEvents(hours);
   return {
     spotId: spot.id,
     fetchedAt: Date.now(),
-    hours: merge(weather, marine),
+    hours,
     days,
-    tides,
+    tides: useProvider ? tides : modelled,
     marineAvailable: marine != null,
-    tideSource: activeTideProvider.name === 'none' ? null : activeTideProvider.name,
+    tideSource: useProvider ? activeTideProvider.name : modelled.length ? OPEN_METEO_TIDES : null,
   };
 }
 

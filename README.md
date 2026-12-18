@@ -63,6 +63,8 @@ The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routin
 | `src/lib/biteScore.ts` | Score calculation, explanations and top-window picking |
 | `src/api/openMeteo.ts` | Forecast, marine and historical fetches, plus the 1-hour cache |
 | `src/adapters/tides.ts` | **Tide adapter (WillyWeather goes here)** |
+| `src/lib/tides.ts` | Highs, lows and rising/falling from the free sea-level curve |
+| `src/components/TideChart.tsx` | Tide curve on the Conditions screen |
 | `src/lib/moon.ts` | Moon phase calculation (no API needed) |
 | `src/lib/storage.ts` | localStorage hooks and keys |
 | `src/lib/photos.ts` | Catch photos in IndexedDB, resized to 1024 px |
@@ -75,7 +77,7 @@ The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routin
 
 ## How the bite score works
 
-Each hour gets a score from 0 to 1 on four factors. Each score is multiplied by that factor's weight, and the total is scaled to 0–100:
+Each hour gets a score from 0 to 1 on four weather factors, plus tide where there is tide data. Each score is multiplied by that factor's weight, and the total is scaled to 0–100 over the factors that could be scored:
 
 | Factor | Default weight | Full marks when… |
 |---|---|---|
@@ -83,6 +85,7 @@ Each hour gets a score from 0 to 1 on four factors. Each score is multiplied by 
 | Wind | 25 | under 20 km/h (tapers to 0 at 35 km/h) |
 | Pressure | 25 | falling over the last 3 h. Stable (within ±1 hPa) scores 80%. Rising scores less. |
 | Rain | 15 | under 1 mm/h. 1–4 mm/h scores 50%. 4 mm/h or more scores 0. |
+| Tide | 10 | the tide is running. Within 45 min of a high or low (slack water) scores 40%. Coastal spots only. |
 
 You can change all of these numbers in `src/config/biteScore.config.ts`.
 
@@ -107,9 +110,23 @@ The **top windows** come from a greedy pick. The app takes the best hour of the 
 
 Edit `src/config/species.ts` to change the list. `aliases` are other names for the same fish (for example "Pinkie" counts as Snapper, "Squid" as Calamari), and matching ignores capital letters. Species you log that aren't on the list appear under **Other species** on the Tracker tab.
 
-## Adding tides (WillyWeather)
+## Tides
 
-Open-Meteo doesn't provide tides, so the app has a clearly marked adapter in **`src/adapters/tides.ts`**. Until it is wired up, the Conditions screen shows "Tides: Not configured".
+### Free tide curve (built in)
+
+Pier and beach spots get a free tide estimate from Open-Meteo's Marine API (`sea_level_height_msl`). The app draws the day's curve on the Conditions screen, works out highs and lows from it (`src/lib/tides.ts`), shows rising or falling for each hour, and scores tide movement in the bite score.
+
+It's a model, not an official tide table:
+
+- It uses an approximately 8 km grid, so times near shore can be out by 30 minutes or more.
+- Heights are relative to mean sea level, not chart datum, so they won't match a printed tide table.
+- River spots don't get tides, because the grid cell would be out in the bay.
+- Like the rest of Open-Meteo's free API, it's for non-commercial use.
+- It is not for navigation.
+
+### Accurate tides (WillyWeather)
+
+For official tide times, the app has a clearly marked adapter in **`src/adapters/tides.ts`**. Once one is configured it replaces the free curve.
 
 1. Get a WillyWeather API key: <https://www.willyweather.com.au/info/api.html>.
 2. **Don't put the key in the front-end bundle.** Deploy a small proxy, such as a Cloudflare Worker or a Netlify/Vercel function, that forwards `/search.json` and `/locations/...` to `https://api.willyweather.com.au/v2/<KEY>/...`.
@@ -118,7 +135,7 @@ Open-Meteo doesn't provide tides, so the app has a clearly marked adapter in **`
    VITE_TIDE_PROXY_URL=https://your-proxy.example.com
    ```
    `activeTideProvider` switches to `WillyWeatherTideProvider` automatically. Check that the response mapping in `getTides()` matches what your account's API returns.
-4. Optional: to include tides in the bite score, give `weights.tide` a value in the config and add a tide factor in `src/lib/biteScore.ts`. A tide-movement factor (for example, full marks in the 2 hours either side of a tide change) fits the existing pattern.
+4. Tide times from the adapter feed the same tide factor in the bite score (`weights.tide` and `tide` in the config).
 
 To use another tide source, implement the `TideProvider` interface.
 

@@ -3,9 +3,10 @@
  *  TIDE ADAPTER — plug WillyWeather (or any other tide source) in here.
  * ============================================================================
  *
- * Open-Meteo doesn't provide tide predictions, so tides come through this
- * adapter. Out of the box `activeTideProvider` is the NullTideProvider, which
- * returns no data; the UI then shows "Tides: not configured".
+ * Out of the box `activeTideProvider` is the NullTideProvider. The app then
+ * falls back to the free Open-Meteo sea-level curve (see src/lib/tides.ts and
+ * fetchForecast), which is a model estimate. A real provider configured here
+ * replaces that estimate with official tide times.
  *
  * To enable WillyWeather:
  *   1. Get an API key: https://www.willyweather.com.au/info/api.html
@@ -14,8 +15,7 @@
  *      Set VITE_TIDE_PROXY_URL in `.env.local` to that proxy's base URL.
  *   3. Finish `WillyWeatherTideProvider.getTides` below (the request and the
  *      response mapping are sketched) and switch `activeTideProvider`.
- *   4. Optionally give tides a weight in src/config/biteScore.config.ts
- *      (`weights.tide`) and score tide movement in src/lib/biteScore.ts.
+ *   4. Tide times feed the tide factor in the bite score automatically.
  *
  * WillyWeather API outline (v2):
  *   GET /v2/{key}/search.json?lat={lat}&lng={lon}&units=distance:km

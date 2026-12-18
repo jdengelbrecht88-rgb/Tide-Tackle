@@ -2,8 +2,9 @@
  * BITE SCORE CONFIGURATION
  * ------------------------
  * Every weight and threshold used by the bite score lives in this one file.
- * Weights are points out of 100; they should add up to 100 (the score is
- * normalised anyway, so other totals still give a 0–100 result).
+ * Weights are relative points. The score is normalised over the factors that
+ * could be scored for that hour, so it is always 0–100: the four weather
+ * weights add to 100, and tide adds its 10 only where tide data exists.
  *
  * Each factor produces a value between 0 (bad) and 1 (ideal), which is
  * multiplied by its weight.
@@ -14,8 +15,19 @@ export const BITE_CONFIG = {
     wind: 25, // fishable, comfortable wind
     pressure: 25, // falling or stable barometer
     rain: 15, // no heavy rain
-    /** Tide movement. Stays at 0 until a tide adapter (e.g. WillyWeather) is wired in. */
-    tide: 0,
+    /**
+     * Moving tide vs slack water. Only counts where there's tide data (coastal
+     * spots); elsewhere the score is normalised over the other weights.
+     * Set to 0 to leave tides out of the score entirely.
+     */
+    tide: 10,
+  },
+
+  tide: {
+    /** Within this many minutes of a high or low counts as slack water. */
+    slackWithinMin: 45,
+    /** Score for slack water (a running tide scores 1). */
+    slackScore: 0.4,
   },
 
   lowLight: {
