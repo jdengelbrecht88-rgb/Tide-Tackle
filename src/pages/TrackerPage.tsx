@@ -4,6 +4,7 @@ import { useCatches, useSpots } from '../lib/records';
 import { buildTracker, type CaughtSpecies } from '../lib/tracker';
 import { SPECIES_GROUPS, TRACKED_SPECIES } from '../config/species';
 import { formatDate } from '../lib/time';
+import { StatsNav } from './StatsPage';
 
 export default function TrackerPage() {
   const catches = useCatches();
@@ -14,10 +15,8 @@ export default function TrackerPage() {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Species tracker</h1>
-        <a className="btn primary" href="#/log/new">+ Add catch</a>
-      </header>
+      <h1>Stats</h1>
+      <StatsNav view="tracker" />
 
       <section className="card">
         <div className="tracker-count">

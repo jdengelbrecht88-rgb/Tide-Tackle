@@ -8,7 +8,7 @@ It runs in the browser, needs no login and keeps everything on your device.
 - **Bite score**: a 0–100 score for every hour, the top 3 windows for each day, and a plain-English reason for each score.
 - **Catch log**: date, spot, species, length, weight, bait/rig, notes and a photo. When you save a catch, the weather for that hour is attached automatically.
 - **Stats**: catches by species, by hour of day and by wind band. Each chart has a table view.
-- **Tracker**: ticks off each species the first time you log one and keeps your personal best length and weight. It also lists the species you haven't caught yet. The species list is in `src/config/species.ts`.
+- **Tracker** (a tab inside Stats): ticks off each species the first time you log one and keeps your personal best length and weight. It also lists the species you haven't caught yet. The species list is in `src/config/species.ts`.
 - **Rules**: links to the VFA Recreational Fishing Guide, plus a summary of licence requirements for every state and territory with links to each fisheries authority (`src/config/licences.ts`).
 
 The app uses a dark theme with large tap targets (at least 52 px) and a bottom tab bar, so it is easy to use one-handed on a pier.

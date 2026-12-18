@@ -4,17 +4,19 @@ import { formatTime, todayMelbourne } from '../lib/time';
 import { speciesOf } from '../lib/bests';
 import StatsRecords from './StatsRecords';
 import StatsInsights from './StatsInsights';
+import TrackerPage from './TrackerPage';
 
-export type StatsView = 'overview' | 'records' | 'insights';
+export type StatsView = 'overview' | 'records' | 'tracker' | 'insights';
 
 export function StatsNav({ view }: { view: StatsView }) {
   const tabs: Array<[StatsView, string, string]> = [
     ['overview', '#/stats', 'Overview'],
-    ['records', '#/stats/records', '🏅 Records'],
-    ['insights', '#/stats/insights', '💡 What works'],
+    ['records', '#/stats/records', 'Records'],
+    ['tracker', '#/stats/tracker', 'Tracker'],
+    ['insights', '#/stats/insights', 'What works'],
   ];
   return (
-    <nav className="seg seg-3" aria-label="Stats view">
+    <nav className="seg seg-3 seg-4" aria-label="Stats view">
       {tabs.map(([v, href, label]) => (
         <a key={v} href={href} className={view === v ? 'on' : ''} aria-current={view === v ? 'page' : undefined}>{label}</a>
       ))}
@@ -39,6 +41,7 @@ export default function StatsPage({ view = 'overview' }: { view?: StatsView }) {
   const catches = useCatches();
   if (view === 'records') return <StatsRecords />;
   if (view === 'insights') return <StatsInsights />;
+  if (view === 'tracker') return <TrackerPage />;
   return <StatsOverview catches={catches} />;
 }
 

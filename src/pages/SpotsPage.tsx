@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSpots } from '../lib/records';
-import { ScoreBadge, SPOT_ICON } from '../components/ui';
+import { ScoreBadge } from '../components/ui';
+import { SpotIcon } from '../components/Icon';
 import SpotsMap from '../components/SpotsMap';
 import { hashParams } from '../router';
 import { WeekCard, dayName, useWeekPlan, type WeekData } from './WeekPage';
@@ -88,7 +89,7 @@ function SpotCard({ s, g }: { s: Spot; g: SpotGlance | undefined }) {
     <li className="card spot-card">
       <a className="card-link" href={`#/spots/${s.id}`}>
         <div className="spot-title">
-          <span className="spot-icon" aria-hidden>{SPOT_ICON[s.type]}</span>
+          <SpotIcon type={s.type} />
           <div className="spot-title-text">
             <h2>{s.name}</h2>
             <div className="muted small">

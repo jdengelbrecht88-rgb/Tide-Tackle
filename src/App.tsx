@@ -5,7 +5,6 @@ import ConditionsPage from './pages/ConditionsPage';
 import CatchLogPage from './pages/CatchLogPage';
 import CatchForm from './pages/CatchForm';
 import StatsPage from './pages/StatsPage';
-import TrackerPage from './pages/TrackerPage';
 import RulesPage from './pages/RulesPage';
 import AppBanners from './components/AppBanners';
 import BackupPage from './pages/BackupPage';
@@ -14,14 +13,14 @@ import SharePage from './pages/SharePage';
 import { useFeed } from './lib/feed';
 import WeekPage from './pages/WeekPage';
 import FishAdminPage from './pages/FishAdminPage';
+import { Icon, type IconName } from './components/Icon';
 
-const NAV = [
-  { path: 'spots', label: 'Spots', icon: '📍' },
-  { path: 'log', label: 'Catches', icon: '🎣' },
-  { path: 'family', label: 'Family', icon: '👪' },
-  { path: 'stats', label: 'Stats', icon: '📊' },
-  { path: 'tracker', label: 'Tracker', icon: '🏆' },
-  { path: 'rules', label: 'Rules', icon: '📘' },
+const NAV: Array<{ path: string; label: string; icon: IconName }> = [
+  { path: 'spots', label: 'Spots', icon: 'pin' },
+  { path: 'log', label: 'Catches', icon: 'fish' },
+  { path: 'family', label: 'Family', icon: 'family' },
+  { path: 'stats', label: 'Stats', icon: 'chart' },
+  { path: 'rules', label: 'Rules', icon: 'book' },
 ];
 
 export default function App() {
@@ -46,10 +45,10 @@ export default function App() {
       page = a === 'share' && b ? <SharePage catchId={b} /> : a === 'admin' ? <FishAdminPage /> : <FamilyPage />;
       break;
     case 'stats':
-      page = <StatsPage view={a === 'records' ? 'records' : a === 'insights' ? 'insights' : 'overview'} />;
+      page = <StatsPage view={a === 'records' || a === 'insights' || a === 'tracker' ? a : 'overview'} />;
       break;
     case 'tracker':
-      page = <TrackerPage />;
+      page = <StatsPage view="tracker" />;
       break;
     case 'rules':
       page = <RulesPage />;
@@ -72,9 +71,9 @@ export default function App() {
       </main>
       <nav className="bottom-nav" aria-label="Main">
         {NAV.map((n) => (
-          <a key={n.path} href={`#/${n.path}`} className={section === n.path || (n.path === 'spots' && section === 'week') ? 'active' : ''} aria-current={section === n.path ? 'page' : undefined}>
+          <a key={n.path} href={`#/${n.path}`} className={section === n.path || (n.path === 'spots' && section === 'week') || (n.path === 'stats' && section === 'tracker') ? 'active' : ''} aria-current={section === n.path ? 'page' : undefined}>
             <span className="nav-icon" aria-hidden>
-              {n.icon}
+              <Icon name={n.icon} />
               {n.path === 'family' && unseen && <span className="nav-dot" />}
             </span>
             <span>{n.label}</span>

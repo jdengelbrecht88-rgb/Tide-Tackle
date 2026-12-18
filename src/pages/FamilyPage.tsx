@@ -6,7 +6,7 @@ import {
 } from '../lib/feed';
 import { saveSpot, uid, useCatches, useSpots } from '../lib/records';
 import { isIOS } from '../lib/cloud';
-import { SPOT_ICON } from '../components/ui';
+import { SpotIcon } from '../components/Icon';
 import type { Spot } from '../types';
 import { formatDate } from '../lib/time';
 import { disablePush, enablePush, sendTestPush, usePushRefresh, usePushStatus } from '../lib/push';
@@ -49,9 +49,35 @@ export default function FamilyPage() {
         <h1>Family</h1>
         <section className="card">
           <h2>See what the family is catching</h2>
-          <p className="small">Sign in to see catches the family has shared, and to share, comment and react.</p>
+          <ul className="perks small">
+            <li>📸 Photos and sizes of everyone's catches</li>
+            <li>📍 Share a spot so others can fish it too</li>
+            <li>🔔 Get a notification when someone posts</li>
+            <li>💬 Comment and react</li>
+          </ul>
           <a className="btn primary block" href="#/backup">{cloud.status === 'starting' ? 'Connecting…' : 'Sign in'}</a>
+          <p className="muted small">Invite only: just the family can see it.</p>
         </section>
+        <div className="feed-preview" aria-hidden>
+          <span className="preview-tag">Example</span>
+          <div className="card post">
+            <div className="post-head">
+              <span className="avatar">J</span>
+              <div>
+                <strong>Josie</strong>
+                <div className="muted small">2 h ago · Rye Pier</div>
+              </div>
+            </div>
+            <div className="preview-photo">🐟</div>
+            <div><strong>King George Whiting</strong> · 38 cm</div>
+            <div className="muted small">Rising tide · light northerly · pipis</div>
+            <div className="chips">
+              <span className="chip">👍 3</span>
+              <span className="chip">🎣 2</span>
+              <span className="chip">💬 1</span>
+            </div>
+          </div>
+        </div>
       </>
     );
   }
@@ -375,7 +401,7 @@ function SpotRow({ spot, species, by }: { spot: NonNullable<FeedPost['spot']>; s
   return (
     <div className="post-spot">
       <div className="post-spot-name">
-        <span aria-hidden>{SPOT_ICON[spot.type ?? 'pier']}</span> <strong>{spot.name}</strong>
+        <SpotIcon type={spot.type} size="sm" /> <strong>{spot.name}</strong>
         <span className="muted small"> {spot.lat.toFixed(4)}, {spot.lon.toFixed(4)}</span>
       </div>
       <div className="post-spot-actions">

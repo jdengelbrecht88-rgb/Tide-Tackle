@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Spot } from '../types';
 import { go } from '../router';
-import { SPOT_ICON } from './ui';
+import { SpotIcon } from './Icon';
 
 /**
  * Map of your spots, using free OpenStreetMap tiles (no API key).
@@ -110,7 +110,7 @@ export default function SpotsMap({ spots }: { spots: Spot[] }) {
       {selected && (
         <div className="map-card card">
           <div className="spot-title">
-            <span className="spot-icon" aria-hidden>{SPOT_ICON[selected.type]}</span>
+            <SpotIcon type={selected.type} />
             <div>
               <h2>{selected.name}</h2>
               <div className="muted small">

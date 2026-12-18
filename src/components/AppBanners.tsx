@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { KEYS, useStored } from '../lib/storage';
 import { useStorageError } from '../lib/records';
 import { useInstallOption, useOnline, useUpdateReady } from '../lib/pwa';
@@ -9,6 +10,18 @@ export default function AppBanners({ showInstall }: { showInstall: boolean }) {
   const [updateReady, applyUpdate] = useUpdateReady();
   const { kind, install } = useInstallOption();
   const [dismissed, setDismissed] = useStored<boolean>(KEYS.installDismissed, false);
+  // Full banner on the first visit only; after that a one-line link that opens it.
+  const [seenAt] = useState(() => Number(localStorage.getItem(KEYS.installSeen) ?? 0));
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (showInstall && kind && !seenAt) localStorage.setItem(KEYS.installSeen, String(Date.now()));
+  }, [showInstall, kind, seenAt]);
+  useEffect(() => {
+    const done = () => setDismissed(true);
+    window.addEventListener('appinstalled', done);
+    return () => window.removeEventListener('appinstalled', done);
+  }, [setDismissed]);
+  const compact = !!seenAt && !expanded;
 
   return (
     <>
@@ -28,7 +41,12 @@ export default function AppBanners({ showInstall }: { showInstall: boolean }) {
           <button className="btn primary small-btn" onClick={applyUpdate}>Update</button>
         </div>
       )}
-      {showInstall && kind && !dismissed && (
+      {showInstall && kind && !dismissed && compact && (
+        <button className="install-link" onClick={() => setExpanded(true)}>
+          📲 Install Tide &amp; Tackle as an app <span aria-hidden>›</span>
+        </button>
+      )}
+      {showInstall && kind && !dismissed && !compact && (
         <div className="banner banner-install">
           {kind === 'prompt' ? (
             <>

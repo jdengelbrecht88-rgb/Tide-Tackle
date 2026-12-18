@@ -8,6 +8,7 @@ export const KEYS = {
   lastBackupAt: 'tt.lastBackupAt.v1',
   forecastCache: (spotId: string) => `tt.forecast.v1.${spotId}`,
   installDismissed: 'tt.installDismissed.v1',
+  installSeen: 'tt.installSeen.v1',
 } as const;
 
 export function load<T>(key: string, fallback: T): T {

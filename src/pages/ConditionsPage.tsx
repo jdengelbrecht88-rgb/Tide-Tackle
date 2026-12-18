@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSpots } from '../lib/records';
 import { getForecast } from '../api/openMeteo';
 import { scoreAll, topWindows, type HourScore } from '../lib/biteScore';
 import { moonPhase } from '../lib/moon';
 import { compass, formatDate, formatTime, localToMs, nowMelbourne, todayMelbourne } from '../lib/time';
 import type { Forecast, HourConditions } from '../types';
-import { BackLink, ScoreBadge, SPOT_ICON } from '../components/ui';
+import { BackLink, ScoreBadge } from '../components/ui';
+import { SpotIcon } from '../components/Icon';
 import TideChart from '../components/TideChart';
 import { tideDirection } from '../lib/tides';
 
@@ -76,37 +77,24 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
   const moon = selectedDay ? moonPhase(new Date(localToMs(`${selectedDay}T12:00`) - 10 * 3600_000)) : null;
   const tides = forecast?.tides.filter((t) => t.time.startsWith(selectedDay ?? '')) ?? [];
   const nowIdx = forecast?.hours.findIndex((h) => h.time === now.slice(0, 13) + ':00') ?? -1;
+  const isToday = selectedDay === todayMelbourne();
 
   return (
     <>
       <BackLink href="#/spots">Spots</BackLink>
       <header className="page-head">
         <h1>
-          <span aria-hidden>{SPOT_ICON[spot.type]}</span> {spot.name}
+          <SpotIcon type={spot.type} /> {spot.name}
         </h1>
         <a className="btn" href={`#/spots/${spot.id}/edit`}>Edit</a>
       </header>
       {spot.notes && <p className="muted">{spot.notes}</p>}
 
-      <div className="toolbar">
-        <button className="btn" onClick={() => load(true)} disabled={loading}>
-          {loading ? 'Loading…' : '↻ Refresh'}
-        </button>
-        <a className="btn primary" href={`#/log/new?spot=${spot.id}`}>+ Log a catch here</a>
-      </div>
-      {forecast && (
-        <p className="muted small">
-          Updated {new Date(forecast.fetchedAt).toLocaleString('en-AU', { hour: 'numeric', minute: '2-digit', weekday: 'short' })}
-          {stale && ' · offline, showing saved forecast'}
-        </p>
-      )}
       {error && (
         <p className="error" role="alert">
           Couldn't load the forecast: {error}
         </p>
       )}
-
-      {forecast && nowIdx >= 0 && <NowCard hours={forecast.hours} index={nowIdx} score={scores[nowIdx]} />}
 
       {forecast && (
         <>
@@ -117,6 +105,34 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
               </button>
             ))}
           </div>
+
+          <SummaryCard
+            best={ranked.find((r) => !r.passed)?.w ?? null}
+            isToday={selectedDay === todayMelbourne()}
+            dayLabel={selectedDay ? formatDate(selectedDay) : ''}
+            now={isToday && nowIdx >= 0 ? { h: forecast.hours[nowIdx], score: scores[nowIdx], tide: tideDirection(forecast.hours, nowIdx) } : null}
+          />
+
+          <div className="toolbar">
+            <a className="btn primary" href={`#/log/new?spot=${spot.id}`}>+ Log a catch here</a>
+          </div>
+          <p className="muted small updated-line">
+            Updated {new Date(forecast.fetchedAt).toLocaleString('en-AU', { hour: 'numeric', minute: '2-digit', weekday: 'short' })}
+            {stale && ' · offline, showing saved forecast'} ·{' '}
+            <button className="link-btn" onClick={() => load(true)} disabled={loading}>
+              {loading ? 'Loading…' : '↻ Refresh'}
+            </button>
+          </p>
+
+          {forecast.tideSource && (
+            <TideChart
+              // include the next midnight so the curve runs the full day
+              hours={[...dayIdx, (dayIdx[dayIdx.length - 1] ?? -2) + 1].map((i) => forecast.hours[i]).filter(Boolean)}
+              events={tides}
+              now={isToday ? now : null}
+              source={forecast.tideSource}
+            />
+          )}
 
           <section className="card astro">
             <div>
@@ -156,89 +172,184 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
             </div>
           </section>
 
-          {forecast.tideSource && (
-            <TideChart
-              // include the next midnight so the curve runs the full day
-              hours={[...dayIdx, (dayIdx[dayIdx.length - 1] ?? -2) + 1].map((i) => forecast.hours[i]).filter(Boolean)}
-              events={tides}
-              now={selectedDay === todayMelbourne() ? now : null}
-              source={forecast.tideSource}
-            />
-          )}
-
-          <h2>Best bite windows · {selectedDay && formatDate(selectedDay)}</h2>
-          <ol className="list">
-            {ranked.map(({ w, passed }, i) => (
-              <li key={w.start} className={`card window${passed ? ' passed' : ''}`}>
-                <div className="window-head">
-                  <div>
-                    <div className="muted small">{passed ? 'Earlier today' : i === 0 ? '★ Best' : `#${i + 1}`}</div>
-                    <div className="big">
-                      {formatTime(w.start)}
-                      {w.end !== w.start && `–${formatTime(endOfHour(w.end))}`}
-                    </div>
-                  </div>
-                  <ScoreBadge score={w.peak.score} large />
-                </div>
-                <p>{w.summary}</p>
-                <FactorList score={w.peak} />
-              </li>
-            ))}
-          </ol>
-
           <h2>Hour by hour</h2>
           <p className="muted small">
-            Tap an hour to see why it scored that way.
+            Swipe along and tap an hour for details.
             {!forecast.marineAvailable && (spot.type === 'river' ? ' Waves aren\'t shown for river spots.' : ' No wave data for this location.')}
           </p>
-          <div className="hours">
-            {dayIdx.map((i) => {
-              const h = forecast.hours[i];
-              const s = scores[i];
-              const open = openHour === h.time;
-              const past = h.time < now.slice(0, 13);
-              return (
-                <div key={h.time} className={`hour${past ? ' past' : ''}${i === nowIdx ? ' now' : ''}`}>
-                  <button className="hour-row" aria-expanded={open} onClick={() => setOpenHour(open ? null : h.time)}>
-                    <span className="hour-time">{formatTime(h.time)}</span>
-                    <span className="hour-bar" aria-hidden>
-                      <span className={`fill tone-${toneOf(s.score)}`} style={{ width: `${s.score}%` }} />
-                    </span>
-                    <span className="hour-score">{s.score}</span>
-                    <span className="hour-wx">
-                      <WindArrow deg={h.windDirDeg} /> {fmt(h.windKmh, 0)}
-                      <small> km/h</small>
-                    </span>
-                  </button>
-                  {open && (
-                    <div className="hour-detail">
-                      <ConditionsGrid h={h} tide={tideDirection(forecast.hours, i)} />
-                      <FactorList score={s} />
+          <HourStrip
+            key={selectedDay}
+            hours={forecast.hours}
+            idx={dayIdx}
+            scores={scores}
+            nowIdx={nowIdx}
+            now={now}
+            open={openHour}
+            onOpen={setOpenHour}
+          />
+
+          {ranked.length > 1 && (
+            <>
+              <h2>All bite windows · {selectedDay && formatDate(selectedDay)}</h2>
+              <ol className="list">
+                {ranked.map(({ w, passed }, i) => (
+                  <li key={w.start} className={`card window${passed ? ' passed' : ''}`}>
+                    <div className="window-head">
+                      <div>
+                        <div className="muted small">{passed ? 'Earlier today' : i === 0 ? '★ Best' : `#${i + 1}`}</div>
+                        <div className="big">{windowTime(w)}</div>
+                      </div>
+                      <ScoreBadge score={w.peak.score} />
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                    <p className="small">{w.summary}</p>
+                    <details className="why">
+                      <summary>Why?</summary>
+                      <FactorList score={w.peak} />
+                    </details>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
         </>
       )}
     </>
   );
 }
 
-function NowCard({ hours, index, score }: { hours: HourConditions[]; index: number; score: HourScore }) {
-  const hour = hours[index];
+type BiteWindow = ReturnType<typeof topWindows>[number];
+
+function windowTime(w: BiteWindow) {
+  return `${formatTime(w.start)}${w.end !== w.start ? `–${formatTime(endOfHour(w.end))}` : ''}`;
+}
+
+function SummaryCard({
+  best,
+  isToday,
+  dayLabel,
+  now,
+}: {
+  best: BiteWindow | null;
+  isToday: boolean;
+  dayLabel: string;
+  now: { h: HourConditions; score: HourScore; tide: 'rising' | 'falling' | null } | null;
+}) {
   return (
-    <section className="card now-card">
-      <div className="window-head">
-        <div>
-          <div className="muted small">Right now</div>
-          <div className="big">{formatTime(hour.time)}</div>
+    <section className="card spot-summary">
+      <div className="summary-cols">
+        {now && (
+          <div className="summary-now">
+            <div className="muted small">Right now</div>
+            <ScoreBadge score={now.score.score} large />
+          </div>
+        )}
+        <div className="summary-best">
+          <div className="muted small">{isToday ? 'Best still to come today' : `Best on ${dayLabel}`}</div>
+          {best ? (
+            <>
+              <div className="best-row">
+                <span className="hero-sm">{windowTime(best)}</span>
+                <ScoreBadge score={best.peak.score} />
+              </div>
+              <div className="small muted">{best.summary}</div>
+            </>
+          ) : (
+            <div className="muted">No good windows left today. Check tomorrow.</div>
+          )}
         </div>
-        <ScoreBadge score={score.score} large />
       </div>
-      <ConditionsGrid h={hour} tide={tideDirection(hours, index)} />
+      {now && (
+        <div className="chips summary-chips">
+          <span className="chip">💨 {fmt(now.h.windKmh, 0)} km/h {compass(now.h.windDirDeg)}</span>
+          {now.h.waveHeightM != null && <span className="chip">🌊 {now.h.waveHeightM.toFixed(1)} m waves</span>}
+          {now.tide && <span className="chip">{now.tide === 'rising' ? '↑ Rising tide' : '↓ Falling tide'}</span>}
+          <span className="chip">🌡 {fmt(now.h.temperatureC, 0)}°C</span>
+        </div>
+      )}
+      {(now || best) && (
+        <details className="why">
+          <summary>Why?</summary>
+          {now && (
+            <>
+              <h3 className="small">Right now</h3>
+              <ConditionsGrid h={now.h} tide={now.tide} />
+              <FactorList score={now.score} />
+            </>
+          )}
+          {best && (
+            <>
+              <h3 className="small">Best window · {windowTime(best)}</h3>
+              <FactorList score={best.peak} />
+            </>
+          )}
+        </details>
+      )}
     </section>
+  );
+}
+
+function HourStrip({
+  hours,
+  idx,
+  scores,
+  nowIdx,
+  now,
+  open,
+  onOpen,
+}: {
+  hours: HourConditions[];
+  idx: number[];
+  scores: HourScore[];
+  nowIdx: number;
+  now: string;
+  open: string | null;
+  onOpen: (t: string | null) => void;
+}) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Start the strip at the current hour (or 5am on other days).
+    const el = strip.current?.querySelector<HTMLElement>('.hcell.now') ?? strip.current?.children[5] as HTMLElement | undefined;
+    if (el && strip.current) strip.current.scrollLeft = Math.max(0, el.offsetLeft - 8);
+  }, []);
+  const openI = idx.find((i) => hours[i].time === open);
+  return (
+    <>
+      <div className="hour-strip" ref={strip}>
+        {idx.map((i) => {
+          const h = hours[i];
+          const s = scores[i];
+          const past = h.time < now.slice(0, 13);
+          return (
+            <button
+              key={h.time}
+              className={`hcell${past ? ' past' : ''}${i === nowIdx ? ' now' : ''}${open === h.time ? ' on' : ''}`}
+              aria-pressed={open === h.time}
+              aria-label={`${formatTime(h.time)}, score ${s.score}`}
+              onClick={() => onOpen(open === h.time ? null : h.time)}
+            >
+              <span className="hcell-time">{i === nowIdx ? 'Now' : formatTime(h.time)}</span>
+              <span className="hcell-bar" aria-hidden>
+                <span className={`fill tone-${toneOf(s.score)}`} style={{ height: `${Math.max(6, s.score)}%` }} />
+              </span>
+              <span className="hcell-score">{s.score}</span>
+              <span className="hcell-wind">
+                <WindArrow deg={h.windDirDeg} /> {fmt(h.windKmh, 0)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {openI != null && (
+        <div className="card hour-detail">
+          <div className="window-head">
+            <div className="big">{formatTime(hours[openI].time)}</div>
+            <ScoreBadge score={scores[openI].score} />
+          </div>
+          <ConditionsGrid h={hours[openI]} tide={tideDirection(hours, openI)} />
+          <FactorList score={scores[openI]} />
+        </div>
+      )}
+    </>
   );
 }
 

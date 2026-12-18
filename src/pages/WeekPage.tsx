@@ -4,7 +4,8 @@ import { getCachedForecast, getForecast } from '../api/openMeteo';
 import { planWeek, windowLabel, type SpotDay, type WeekPlan } from '../lib/week';
 import { formatDate, nowMelbourne, todayMelbourne } from '../lib/time';
 import type { Forecast, Spot } from '../types';
-import { BackLink, ScoreBadge, SPOT_ICON } from '../components/ui';
+import { BackLink, ScoreBadge } from '../components/ui';
+import { SpotIcon } from '../components/Icon';
 
 const MAX_SPOTS = 12;
 
@@ -41,6 +42,12 @@ export function useWeekPlan(): WeekData {
   useEffect(() => {
     let cancelled = false;
     if (!spots.length) return;
+    // Spots load from the phone a moment after the page opens: show their saved forecasts first.
+    const cached = spots.flatMap((spot) => {
+      const forecast = getCachedForecast(spot.id);
+      return forecast ? [{ spot, forecast }] : [];
+    });
+    if (cached.length) setItems((cur) => (cur.length >= cached.length ? cur : cached));
     setLoading(true);
     void Promise.all(
       spots.map((spot) =>
@@ -119,7 +126,7 @@ export default function WeekPage() {
                     <li key={s.spot.id} className={unsafe ? 'unsafe' : ''}>
                       <a href={`#/spots/${s.spot.id}`}>
                         <span className="week-spot">
-                          <span aria-hidden>{SPOT_ICON[s.spot.type]}</span> {s.spot.name}
+                          <SpotIcon type={s.spot.type} size="sm" /> {s.spot.name}
                           {s === d.best && !unsafe && <span className="shared-pill best-pill">Best</span>}
                         </span>
                         <span className="week-when">
