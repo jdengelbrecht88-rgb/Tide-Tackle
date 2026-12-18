@@ -91,8 +91,12 @@ export async function initData(): Promise<void> {
       const oldSpots = read<Spot>(LEGACY_KEYS.spots);
       const oldCatches = read<CatchEntry>(LEGACY_KEYS.catches) ?? [];
       const spots = existing.length ? [] : (oldSpots ?? SEED_SPOTS);
+      // Example spots on a brand-new install get updatedAt 0 ("never edited"),
+      // so syncing a new phone can't bring back an example spot you deleted
+      // on another one.
+      const stamp = oldSpots ? now : 0;
       await writeTx(['spots', 'catches', 'meta'], (s) => {
-        spots.forEach((r, i) => s('spots').put({ ...r, updatedAt: now, createdAt: now + i }));
+        spots.forEach((r, i) => s('spots').put({ ...r, updatedAt: stamp, createdAt: now + i }));
         oldCatches.forEach((r, i) => s('catches').put({ ...r, updatedAt: now, createdAt: now + i }));
         s('meta').put(true, 'migratedFromLocalStorage');
       });
@@ -100,6 +104,7 @@ export async function initData(): Promise<void> {
       localStorage.removeItem(LEGACY_KEYS.spots);
       localStorage.removeItem(LEGACY_KEYS.catches);
     }
+    dirty = new Set((await getOne<string[]>('meta', 'dirty')) ?? []);
     await reloadFromDb();
   } catch (e) {
     console.error('Could not open local database', e);
@@ -110,10 +115,68 @@ export async function initData(): Promise<void> {
   state.ready = true;
 }
 
+// ------------------------------------------------------------ sync support
+// "Dirty" records have local changes not yet uploaded. Kept in the meta
+// store as "kind:id" keys so they survive the app closing.
+let dirty = new Set<string>();
+const writeListeners = new Set<() => void>();
+
+/** Called after every local change (used to schedule a sync). */
+export function onLocalWrite(fn: () => void): () => void {
+  writeListeners.add(fn);
+  return () => void writeListeners.delete(fn);
+}
+
+export const dirtyKey = (kind: RecordKind, id: string) => `${kind}:${id}`;
+export const getDirty = () => new Set(dirty);
+
+function dirtyPut(s: (name: StoreName) => IDBObjectStore) {
+  s('meta').put([...dirty], 'dirty');
+}
+
+/** Mark every record as needing upload (first sign-in on this phone). */
+export async function markAllDirty(): Promise<void> {
+  state.spots.forEach((r) => dirty.add(dirtyKey('spots', r.id)));
+  state.catches.forEach((r) => dirty.add(dirtyKey('catches', r.id)));
+  if (!state.error) await writeTx(['meta'], dirtyPut);
+}
+
+/** Clear uploaded keys, unless the record changed again since `uploaded` was taken. */
+export async function clearDirty(uploaded: Array<{ kind: RecordKind; id: string; updatedAt: number }>): Promise<void> {
+  for (const u of uploaded) {
+    const cur = (u.kind === 'spots' ? state.spots : state.catches).find((r) => r.id === u.id);
+    if (!cur || cur.updatedAt === u.updatedAt) dirty.delete(dirtyKey(u.kind, u.id));
+  }
+  if (!state.error) await writeTx(['meta'], dirtyPut);
+}
+
+export function getRecord(kind: RecordKind, id: string): Rec<Spot> | Rec<CatchEntry> | undefined {
+  return (kind === 'spots' ? state.spots : state.catches).find((r) => r.id === id);
+}
+
+/** Merge records that came from the cloud: newest wins, and they aren't marked dirty. */
+export async function applyRemote(spots: Rec<Spot>[], catches: Rec<CatchEntry>[]): Promise<number> {
+  const s = mergeRecords<Spot>(state.spots, spots).toWrite;
+  const c = mergeRecords<CatchEntry>(state.catches, catches).toWrite;
+  if (s.length + c.length === 0) return 0;
+  await writeTx(['spots', 'catches'], (st) => {
+    s.forEach((r) => st('spots').put(r));
+    c.forEach((r) => st('catches').put(r));
+  });
+  await reloadFromDb();
+  channel?.postMessage('changed');
+  return s.length + c.length;
+}
+
 async function persist(kind: RecordKind, rec: Rec<Spot> | Rec<CatchEntry>) {
+  dirty.add(dirtyKey(kind, rec.id));
+  writeListeners.forEach((l) => l());
   if (state.error) return;
   try {
-    await writeTx([kind as StoreName], (s) => void s(kind).put(rec));
+    await writeTx([kind as StoreName, 'meta'], (s) => {
+      s(kind).put(rec);
+      dirtyPut(s);
+    });
   } catch (e) {
     console.error(e);
     alert('Could not save — the phone may be out of storage.');
@@ -216,13 +279,17 @@ export async function applyMerge(
   catches: Rec<CatchEntry>[],
   photos: Array<[string, Blob]>,
 ): Promise<void> {
-  await writeTx(['spots', 'catches', 'photos'], (s) => {
+  spots.forEach((r) => dirty.add(dirtyKey('spots', r.id)));
+  catches.forEach((r) => dirty.add(dirtyKey('catches', r.id)));
+  await writeTx(['spots', 'catches', 'photos', 'meta'], (s) => {
     spots.forEach((r) => s('spots').put(r));
     catches.forEach((r) => s('catches').put(r));
     photos.forEach(([id, blob]) => s('photos').put(blob, id));
+    dirtyPut(s);
   });
   await reloadFromDb();
   channel?.postMessage('changed');
+  writeListeners.forEach((l) => l());
 }
 
 export function uid(): string {

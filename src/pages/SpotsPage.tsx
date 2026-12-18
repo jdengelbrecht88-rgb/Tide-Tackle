@@ -51,7 +51,7 @@ export default function SpotsPage() {
             ))}
           </ul>
           <p className="footer-link">
-            <a href="#/backup">Backup, restore or share your spots</a>
+            <a href="#/backup">Backup, sync or share your spots</a>
           </p>
         </>
       )}

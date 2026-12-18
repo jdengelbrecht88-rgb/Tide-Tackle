@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { BackLink } from '../components/ui';
+import CloudCard from '../components/CloudCard';
+import { useCloud } from '../lib/cloud';
 import { KEYS, useStored } from '../lib/storage';
 import { useCatches, useSpots } from '../lib/records';
 import {
@@ -27,6 +29,7 @@ export default function BackupPage() {
   const [plan, setPlan] = useState<RestorePlan | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const share = canShareFiles();
+  const cloud = useCloud();
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (message || error) notice.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -95,7 +98,9 @@ export default function BackupPage() {
   return (
     <>
       <BackLink href="#/log">Catches</BackLink>
-      <h1>Backup &amp; restore</h1>
+      <h1>Backup &amp; sync</h1>
+
+      <CloudCard />
 
       <section className="card">
         <div className="muted small">On this phone</div>
@@ -105,7 +110,9 @@ export default function BackupPage() {
           <span><strong>{photoCount}</strong> {photoCount === 1 ? 'photo' : 'photos'}</span>
         </div>
         <p className="muted small">
-          Everything is stored only on this phone. Uninstalling the app or clearing the browser's data deletes it, so keep a backup somewhere else.
+          {cloud.userId
+            ? 'Also backed up to the cloud while you’re signed in. A backup file is still a good extra copy.'
+            : 'Everything is stored only on this phone. Uninstalling the app or clearing the browser’s data deletes it, so keep a backup somewhere else.'}
         </p>
         <p className="small">
           Last backup: <strong>{lastBackupAt ? day(lastBackupAt) : 'never'}</strong>

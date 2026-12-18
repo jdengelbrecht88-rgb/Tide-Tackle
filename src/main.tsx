@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { registerServiceWorker } from './lib/pwa';
 import { initData } from './lib/records';
+import { startCloud } from './lib/cloud';
 import './styles.css';
 
 registerServiceWorker();
@@ -14,4 +15,5 @@ void initData().then(() => {
       <App />
     </React.StrictMode>,
   );
+  void startCloud();
 });

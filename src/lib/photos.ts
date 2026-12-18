@@ -5,7 +5,11 @@
  */
 import { getKeys, getOne, writeTx } from './db';
 
-export const putPhoto = (id: string, blob: Blob) => writeTx(['photos'], (s) => void s('photos').put(blob, id));
+export const putPhoto = async (id: string, blob: Blob) => {
+  await writeTx(['photos'], (s) => void s('photos').put(blob, id));
+  // Let any catch card waiting for this photo (e.g. one just synced) show it.
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('tt-photo', { detail: id }));
+};
 export const getPhoto = (id: string) => getOne<Blob>('photos', id);
 export const deletePhoto = (id: string) => writeTx(['photos'], (s) => void s('photos').delete(id));
 export const listPhotoIds = () => getKeys('photos');

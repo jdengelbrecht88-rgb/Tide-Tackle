@@ -128,7 +128,7 @@ The **top windows** come from a greedy pick. The app takes the best hour of the 
 
 ## Backup & restore
 
-The **Backup & restore** screen is linked from the bottom of the Catches and Spots tabs. The Catches tab also nudges you if you've never backed up, or not in 30 days.
+The **Backup & sync** screen is linked from the bottom of the Catches and Spots tabs. The Catches tab also nudges you if you've never backed up, or not in 30 days.
 
 - **Back up:** one `.json` file with your spots, catches and photos (about 150–300 KB per photo). Download saves it to the phone's Downloads folder. Where the phone allows sharing files, **Share** sends it to Google Drive, email or a chat.
 - **Share your spots:** a small file with only your spots, for family to load on their phone.
@@ -136,6 +136,16 @@ The **Backup & restore** screen is linked from the bottom of the Catches and Spo
   - New items are added and newer copies replace older ones.
   - Nothing is duplicated, and restoring the same file twice changes nothing.
   - It's all-or-nothing: if anything fails, nothing is changed.
+
+## Cloud sync (optional)
+
+Signing in backs up spots, catches and photos to your own Supabase project and keeps them the same on every phone you sign in on. Setup steps: [`supabase/README.md`](supabase/README.md).
+
+- **The phone stays the main copy.** Everything still works offline. Changes are marked "dirty" and uploaded in the background: a few seconds after an edit, when signal returns, when the app comes to the foreground, and every 5 minutes while it's open.
+- **Merging:** the server keeps the newest copy of each record (`updated_at`). Phones pull whatever changed since their last pull, and deletions sync too.
+- **Sign-in:** a 6-digit code is emailed to you. Only people you've added in the dashboard can sign in.
+- **Privacy:** row-level security keeps each person's data private to them. Sharing with family comes with the community feed (step 4).
+- **Code:** `src/lib/sync.ts` (engine), `src/lib/remote.ts` (Supabase calls), `src/lib/cloud.ts` (sign-in and scheduling), `src/components/CloudCard.tsx` (UI), `src/config/cloud.ts` (project URL and key).
 
 ## Maps & place names
 

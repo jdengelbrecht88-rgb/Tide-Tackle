@@ -1,5 +1,6 @@
 import { useCatches, useSpots } from '../lib/records';
 import { KEYS, useStored } from '../lib/storage';
+import { useCloud } from '../lib/cloud';
 import { compass, formatDate, formatTime } from '../lib/time';
 import type { CatchEntry, Spot } from '../types';
 import { usePhotoUrl } from '../components/usePhotoUrl';
@@ -22,7 +23,7 @@ export default function CatchLogPage() {
         ))}
       </ul>
       <p className="footer-link">
-        <a href="#/backup">Backup &amp; restore</a>
+        <a href="#/backup">Backup &amp; sync</a>
       </p>
     </>
   );
@@ -33,6 +34,8 @@ const NUDGE_AFTER_DAYS = 30;
 /** Gentle reminder when there's never been a backup, or the last is over a month old. */
 function BackupNudge() {
   const [last] = useStored<number | null>(KEYS.lastBackupAt, null);
+  const cloud = useCloud();
+  if (cloud.userId) return null; // cloud sync is backing things up
   const days = last ? Math.floor((Date.now() - last) / 86_400_000) : null;
   if (days != null && days < NUDGE_AFTER_DAYS) return null;
   return (
