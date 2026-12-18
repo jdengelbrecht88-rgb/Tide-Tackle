@@ -105,10 +105,16 @@ Deno.serve(async (req) => {
   const month = typeof body.month === "string" ? body.month.slice(0, 20) : "";
 
   // Limits: switched on, under the monthly cap, under the person's daily limit.
-  const { data: settings } = await admin.from("ai_settings").select("*").eq("id", 1).single();
+  // If the limits can't be checked, stop rather than run without them.
+  const LIMITS_DOWN = "Fish ID can’t check its limits right now. Try again shortly.";
+  const { data: settings, error: settingsError } = await admin.from("ai_settings").select("*").eq("id", 1).single();
+  if (settingsError || !settings) {
+    console.error("ai_settings read failed", settingsError);
+    return fail(503, LIMITS_DOWN, "limits_unavailable");
+  }
   const cap = Number(settings?.monthly_cap_usd ?? 5);
   const daily = Number(settings?.daily_limit_per_person ?? 15);
-  if (settings && !settings.enabled) return fail(503, "Fish ID is switched off for now.", "disabled");
+  if (!settings.enabled) return fail(503, "Fish ID is switched off for now.", "disabled");
 
   const monthStart = new Date();
   monthStart.setUTCDate(1);
@@ -118,6 +124,10 @@ Deno.serve(async (req) => {
     admin.from("ai_usage").select("cost_usd").gte("created_at", monthStart.toISOString()),
     admin.from("ai_usage").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", dayAgo),
   ]);
+  if (monthRows.error || todayCount.error) {
+    console.error("ai_usage read failed", monthRows.error ?? todayCount.error);
+    return fail(503, LIMITS_DOWN, "limits_unavailable");
+  }
   const spent = (monthRows.data ?? []).reduce((s: number, r: { cost_usd: number }) => s + Number(r.cost_usd), 0);
   const usedToday = todayCount.count ?? 0;
   if (spent >= cap) return fail(429, "The family’s fish ID budget for this month is used up. It resets on the 1st.", "month_cap");
@@ -168,7 +178,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  await admin.from("ai_usage").insert({
+  const { error: logError } = await admin.from("ai_usage").insert({
     user_id: userId,
     model: response.model,
     input_tokens: inTok,
@@ -176,6 +186,7 @@ Deno.serve(async (req) => {
     cost_usd: cost,
     species: result && typeof result.species === "string" ? result.species.slice(0, 80) : null,
   });
+  if (logError) console.error("ai_usage insert failed", logError);
 
   if (!result) return fail(502, "The AI couldn’t identify that one. Try a clearer photo.", "no_result");
   return json({

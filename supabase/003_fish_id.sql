@@ -36,3 +36,8 @@ drop policy if exists "own ai usage" on public.ai_usage;
 create policy "own ai usage" on public.ai_usage for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists "family reads ai settings" on public.ai_settings;
 create policy "family reads ai settings" on public.ai_settings for select to authenticated using (true);
+
+-- The Edge Function uses the service role, which on newer projects has no
+-- table rights by default: it reads the settings and logs each call.
+grant select, insert on public.ai_usage to service_role;
+grant select on public.ai_settings to service_role;
