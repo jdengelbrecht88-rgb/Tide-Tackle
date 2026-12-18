@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useSpots } from '../lib/records';
 import { ScoreBadge } from '../components/ui';
 import { SpotIcon } from '../components/Icon';
-import { mapsUrl } from '../lib/place';
 import SpotsMap from '../components/SpotsMap';
 import { hashParams } from '../router';
 import { WeekCard, dayName, useWeekPlan, type WeekData } from './WeekPage';
@@ -120,9 +119,6 @@ function SpotCard({ s, g }: { s: Spot; g: SpotGlance | undefined }) {
           </div>
         )}
       </a>
-      <div className="spot-actions">
-        <a className="btn small-btn" href={mapsUrl(s)} target="_blank" rel="noreferrer">🗺️ Open in Maps</a>
-      </div>
     </li>
   );
 }

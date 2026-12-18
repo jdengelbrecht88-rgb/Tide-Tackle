@@ -4,7 +4,6 @@ import 'leaflet/dist/leaflet.css';
 import type { Spot } from '../types';
 import { go } from '../router';
 import { SpotIcon } from './Icon';
-import { mapsUrl } from '../lib/place';
 
 /**
  * Map of your spots, using free OpenStreetMap tiles (no API key).
@@ -120,10 +119,7 @@ export default function SpotsMap({ spots }: { spots: Spot[] }) {
               </div>
             </div>
           </div>
-          <div className="map-card-actions">
-            <a className="btn primary" href={`#/spots/${selected.id}`}>Conditions &amp; bite times</a>
-            <a className="btn" href={mapsUrl(selected)} target="_blank" rel="noreferrer">🗺️ Maps</a>
-          </div>
+          <a className="btn primary block" href={`#/spots/${selected.id}`}>See conditions &amp; bite times</a>
         </div>
       )}
     </div>
