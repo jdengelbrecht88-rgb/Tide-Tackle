@@ -32,6 +32,12 @@ About 10 minutes in the Supabase dashboard (<https://supabase.com/dashboard>). M
 
    Put both in `src/config/cloud.ts` and push. Both are designed to be public. **Never** use the `service_role` / secret key in the app.
 
+6. **AI fish ID (optional).**
+   1. Run [`003_fish_id.sql`](003_fish_id.sql) in the SQL editor.
+   2. Deploy the function in `functions/identify-fish` (for example `supabase functions deploy identify-fish`).
+   3. Create an API key at <https://platform.claude.com> (**API keys**), and set a monthly spend limit there too (**Limits**) as a second safety net.
+   4. In Supabase go to **Edge Functions → Secrets**, add a secret named `ANTHROPIC_API_KEY` and paste the key there. Never put it in the app's code.
+
 ## Notes
 
 - **Email limits:** Supabase's built-in email sender only allows about 2 emails an hour. With your own SMTP (step 3) the limit is whatever you set under **Authentication → Rate Limits**.

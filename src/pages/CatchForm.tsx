@@ -12,6 +12,7 @@ import { useCloud } from '../lib/cloud';
 import { unshareCatch, useFeed } from '../lib/feed';
 import { TRACKED_SPECIES } from '../config/species';
 import { usePhotoUrl } from '../components/usePhotoUrl';
+import FishIdPanel from '../components/FishIdPanel';
 
 export default function CatchForm({ catchId }: { catchId?: string }) {
   const spots = useSpots();
@@ -199,6 +200,34 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
             {locating ? 'Finding you…' : '📍 Use my location'}
           </button>
         )}
+        <div className="field">
+          <span className="field-label">Photo</span>
+          {shownPhoto && <img className="photo-preview" src={shownPhoto} alt="Catch" />}
+          <div className="toolbar">
+            <label className="btn">
+              📷 {shownPhoto ? 'Take a new photo' : 'Take photo'}
+              <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            <label className="btn">
+              🖼️ {shownPhoto ? 'Choose another' : 'Choose from phone'}
+              <input type="file" accept="image/*" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            {shownPhoto && (
+              <button type="button" className="btn" onClick={() => { setPhoto(null); setRemovePhoto(true); }}>
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+        <FishIdPanel
+          photo={photo}
+          photoId={removePhoto ? null : existing?.photoId ?? null}
+          where={place?.name ?? spot?.name ?? ''}
+          dateTime={dateTime}
+          species={species}
+          onUse={setSpecies}
+        />
+
         <Field label="Species">
           <input list="species-list" value={species} onChange={(e) => setSpecies(e.target.value)} placeholder="e.g. Snapper" />
           <datalist id="species-list">
@@ -230,26 +259,6 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
         <Field label="Notes">
           <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
-
-        <div className="field">
-          <span className="field-label">Photo</span>
-          {shownPhoto && <img className="photo-preview" src={shownPhoto} alt="Catch" />}
-          <div className="toolbar">
-            <label className="btn">
-              📷 {shownPhoto ? 'Take a new photo' : 'Take photo'}
-              <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
-            </label>
-            <label className="btn">
-              🖼️ {shownPhoto ? 'Choose another' : 'Choose from phone'}
-              <input type="file" accept="image/*" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
-            </label>
-            {shownPhoto && (
-              <button type="button" className="btn" onClick={() => { setPhoto(null); setRemovePhoto(true); }}>
-                Remove
-              </button>
-            )}
-          </div>
-        </div>
 
         <p className="muted small">Weather, wind, pressure and waves for that hour are attached automatically when you save.</p>
         {error && <p className="error" role="alert">{error}</p>}

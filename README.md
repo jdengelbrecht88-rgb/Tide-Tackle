@@ -98,6 +98,8 @@ The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routin
 | `src/components/SpotsMap.tsx` | The map (Leaflet + OpenStreetMap tiles) |
 | `src/api/geocode.ts` | Place-name suggestions (OpenStreetMap Nominatim) |
 | `src/lib/feed.ts` | Family feed: loading, sharing, comments, reactions, offline copy |
+| `src/lib/fishId.ts`, `src/components/FishIdPanel.tsx` | AI fish ID on the catch form |
+| `src/lib/place.ts` | A catch's place: its spot, or "Use my location" |
 | `src/config/regions.ts` | Rough fishing areas used when sharing a catch |
 | `src/pages/*` | Screens |
 
@@ -164,6 +166,15 @@ The **Family** tab shows catches the family has shared, newest first, with comme
 - **New posts:** a red dot on the Family tab means something new from someone else since you last looked.
 - **Offline:** the last loaded feed and its photos stay on the phone. Posting, commenting and reacting need signal.
 - **Code:** `src/lib/feed.ts`, `src/pages/FamilyPage.tsx`, `src/pages/SharePage.tsx`, database rules in `supabase/002_family_feed.sql`.
+
+## AI fish ID
+
+On the catch form, add a photo and tap **🔍 Identify fish**. The app suggests a species (using the Tracker's names), says how sure it is, lists look-alikes and how to tell them apart, and fills in the species when you tap **Use**. AI can be wrong, so check before keeping a fish.
+
+- **How it works:** the photo goes to the `identify-fish` Supabase Edge Function (`supabase/functions/identify-fish/index.ts`), which asks Claude (Opus 5.5) using the owner's Anthropic key. The key is a function secret, never in the app. If Claude declines a photo, the request is automatically retried on Anthropic's recommended fallback model.
+- **Cost:** about 2 to 4 US cents a photo. Every call is logged in `ai_usage` with its cost.
+- **Limits** (`ai_settings`): a monthly cap for the whole family (default US$5) and a daily limit per person (default 15). Change them in the SQL editor, e.g. `update public.ai_settings set monthly_cap_usd = 10 where id = 1;`, or turn it off with `enabled = false`.
+- **Setup:** `supabase/README.md`, step 6.
 
 ## Maps & place names
 
