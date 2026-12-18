@@ -6,7 +6,6 @@ import {
 } from '../lib/feed';
 import { saveSpot, uid, useCatches, useSpots } from '../lib/records';
 import { isIOS } from '../lib/cloud';
-import { mapsUrl } from '../lib/place';
 import { SpotIcon } from '../components/Icon';
 import type { Spot } from '../types';
 import { formatDate } from '../lib/time';
@@ -400,7 +399,6 @@ function SpotRow({ spot, species, by }: { spot: NonNullable<FeedPost['spot']>; s
         <span className="muted small"> {spot.lat.toFixed(4)}, {spot.lon.toFixed(4)}</span>
       </div>
       <div className="post-spot-actions">
-        <a className="btn" href={mapsUrl(spot)} target="_blank" rel="noreferrer">🗺️ Open in Maps</a>
         {mineAlready ? (
           <a className="btn" href={`#/spots/${mineAlready.id}`}>✓ In your spots</a>
         ) : (
