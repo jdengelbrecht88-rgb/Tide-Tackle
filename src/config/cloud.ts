@@ -12,8 +12,8 @@
  * For local testing you can instead set VITE_SUPABASE_URL and
  * VITE_SUPABASE_ANON_KEY in .env.local.
  */
-const PROJECT_URL = '';
-const ANON_KEY = '';
+const PROJECT_URL = 'https://hmtckiydouiqdhluhijt.supabase.co';
+const ANON_KEY = 'sb_publishable_O2c-0JAg23pPkgXcHXmIJA_SQAshUV-';
 
 export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || PROJECT_URL;
 export const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY || ANON_KEY;

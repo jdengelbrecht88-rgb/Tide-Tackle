@@ -2,9 +2,14 @@
  * Sign-in and background sync scheduling for the optional cloud (Supabase).
  * Does nothing unless src/config/cloud.ts has a project URL and key.
  *
- * Sign-in uses a 6-digit code emailed to you (not a link), so it works
- * inside the installed app: a link would open in the browser instead.
- * Only people you've invited in the Supabase dashboard can sign in.
+ * Sign-in: we email a link (and a 6-digit code, if the project's email
+ * template includes one). The link brings you back to the app signed in;
+ * the code can be typed straight into the installed app. Only people added
+ * in the Supabase dashboard can sign in (sign-ups are off).
+ *
+ * Links use the PKCE flow: the phone keeps a secret when it asks, and the
+ * link only works on the same phone and browser. Supabase adds `?code=…`
+ * to the app's address, which we clean up after signing in.
  */
 import { useSyncExternalStore } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -43,7 +48,9 @@ export function useCloud(): CloudState {
 let clientPromise: Promise<SupabaseClient> | null = null;
 function getClient(): Promise<SupabaseClient> {
   clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) =>
-    createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }),
+    createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+    }),
   );
   return clientPromise;
 }
@@ -53,8 +60,17 @@ const lastSyncKey = (uid: string) => `tt.lastSync.${uid}`;
 /** Start listening for sign-in changes and schedule syncs. Call once at startup. */
 export async function startCloud(): Promise<void> {
   if (!cloudConfigured) return;
+  // A sign-in link lands on the app with ?code=… (or ?error=…).
+  const params = new URLSearchParams(location.search);
+  const fromLink = params.has('code') || params.has('error_description');
+  const linkError = params.get('error_description');
   try {
     const client = await getClient();
+    const init = await client.auth.initialize();
+    if (fromLink) {
+      history.replaceState(null, '', `${location.pathname}#/backup`);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
     const apply = (session: { user: { id: string; email?: string } } | null) => {
       if (session) {
         const uid = session.user.id;
@@ -68,6 +84,9 @@ export async function startCloud(): Promise<void> {
     };
     const { data } = await client.auth.getSession();
     apply(data.session);
+    if (fromLink && !data.session) {
+      set({ error: friendly(linkError ?? init.error?.message ?? 'That sign-in link didn’t work.') });
+    }
     client.auth.onAuthStateChange((_event, session) => apply(session));
   } catch (e) {
     set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
@@ -122,13 +141,20 @@ function friendly(e: unknown): string {
   if (/signups not allowed|user not found/i.test(msg)) return 'That email isn’t on the family list yet. Ask whoever runs the app to invite you.';
   if (/expired|invalid/i.test(msg) && /token|otp|code/i.test(msg)) return 'That code is wrong or has expired. Ask for a new one.';
   if (/rate limit|too many/i.test(msg)) return 'Too many code emails just now. Wait a few minutes and try again.';
+  if (/code verifier|flow state|pkce/i.test(msg))
+    return 'Open the sign-in link on the same phone you asked from (and in Chrome or Safari, not another app’s browser), or ask for a new one.';
+  if (/expired|invalid/i.test(msg) && /link|email/i.test(msg)) return 'That sign-in link has expired or was already used. Ask for a new one.';
   if (/failed to fetch|network/i.test(msg)) return 'No connection to the cloud right now. It will try again when you have signal.';
   return msg;
 }
 
 export async function requestCode(email: string): Promise<void> {
   const client = await getClient();
-  const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } });
+  const { error } = await client.auth.signInWithOtp({
+    email: email.trim(),
+    // Come back to this app's own address (works for GitHub Pages and local testing).
+    options: { shouldCreateUser: false, emailRedirectTo: `${location.origin}${location.pathname}` },
+  });
   if (error) throw new Error(friendly(error));
 }
 

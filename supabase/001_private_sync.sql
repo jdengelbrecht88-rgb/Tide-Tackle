@@ -24,7 +24,7 @@ alter table public.catches add constraint catches_user_id_fkey foreign key (user
 
 -- Keep the newer copy if an older edit arrives late, and stamp synced_at.
 create or replace function public.tt_newest_wins() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' and new.updated_at < old.updated_at then
     return old;
@@ -42,6 +42,12 @@ create trigger catches_newest_wins before insert or update on public.catches
 
 create index if not exists spots_pull on public.spots (user_id, synced_at);
 create index if not exists catches_pull on public.catches (user_id, synced_at);
+
+-- New Supabase projects don't grant table access automatically.
+-- Signed-in users get it (row-level security below limits them to their
+-- own rows); logged-out visitors get none.
+grant select, insert, update, delete on public.spots, public.catches to authenticated;
+revoke all on public.spots, public.catches from anon;
 
 alter table public.spots enable row level security;
 alter table public.catches enable row level security;

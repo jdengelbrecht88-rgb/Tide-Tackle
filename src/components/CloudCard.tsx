@@ -96,11 +96,16 @@ export default function CloudCard() {
             <span className="field-label">Email</span>
             <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </label>
-          <button className="btn primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
         </form>
       ) : (
         <form className="form" onSubmit={verify}>
-          <p className="small">We sent a code to <strong>{email}</strong>. It can take a minute; check junk mail too.</p>
+          <p className="small">
+            We emailed <strong>{email}</strong>. It can take a minute; check junk mail too.
+          </p>
+          <p className="small">
+            <strong>Tap the link in the email on this phone</strong> and you'll come back here signed in. If the email shows a code instead, type it below.
+          </p>
           <label className="field">
             <span className="field-label">Code</span>
             <input
@@ -119,7 +124,7 @@ export default function CloudCard() {
           </div>
         </form>
       )}
-      {error && <p className="error small" role="alert">{error}</p>}
+      {(error || cloud.error) && <p className="error small" role="alert">{error || cloud.error}</p>}
     </section>
   );
 }

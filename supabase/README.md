@@ -6,18 +6,21 @@ About 10 minutes in the Supabase dashboard (<https://supabase.com/dashboard>). M
 
 1. **Create the tables and security rules.** Open **SQL Editor → New query**, paste all of [`001_private_sync.sql`](001_private_sync.sql) and click **Run**. It's safe to run again.
 
-2. **Only invited people can sign in.** Go to **Authentication → Sign In / Providers**:
+2. **Only invited people can sign in.** Go to **Authentication → Sign In / Providers** (and under **URL Configuration**, set the Site URL to the app's address and add it to the redirect URLs, for example `https://<you>.github.io/Tide-Tackle/**`):
    - Make sure **Email** is enabled.
    - Turn **off** "Allow new users to sign up".
 
-3. **Send a code, not a link.** The app signs in with a 6-digit code, so it works inside the installed app. Go to **Authentication → Emails → Templates → Magic Link**, add the code to the message, and save. For example:
+3. **Optional: add a code to the email.** By default the sign-in email has a link. Tap it on the same phone and you come back to the app signed in. That works on Android, where the installed app shares Chrome's storage. On iPhone the link opens Safari, which keeps separate storage from the home-screen app, so iPhone users need the 6-digit code typed into the app instead.
+
+   Supabase's free plan only allows editing email templates once you use your own mail server (**Authentication → Emails → SMTP Settings**, for example a Gmail address with an app password). That also lifts the built-in sender's limit of a few emails an hour. Then edit **Authentication → Emails → Templates → Magic Link** to include the code, for example:
 
    ```html
    <h2>Your Tide & Tackle sign-in code</h2>
    <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
+   <p>Or tap to sign in on this phone: <a href="{{ .ConfirmationURL }}">Sign in</a></p>
    ```
 
-4. **Add your family.** Go to **Authentication → Users → Add user → Create new user**. Enter each person's email, tick **Auto Confirm User**, and give any password (it isn't used). People sign in by typing their email in the app and entering the code they're sent.
+4. **Add your family.** Go to **Authentication → Users → Add user → Create new user**. Enter each person's email, tick **Auto Confirm User**, and give any password (it isn't used). People sign in by entering their email in the app and tapping the link (or typing the code) they're sent.
 
 5. **Connect the app.** Go to **Project Settings → API** (or **Data API**) and copy:
    - the **Project URL**, for example `https://abcd1234.supabase.co`;
