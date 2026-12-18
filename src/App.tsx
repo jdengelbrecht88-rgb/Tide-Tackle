@@ -9,10 +9,14 @@ import TrackerPage from './pages/TrackerPage';
 import RulesPage from './pages/RulesPage';
 import AppBanners from './components/AppBanners';
 import BackupPage from './pages/BackupPage';
+import FamilyPage from './pages/FamilyPage';
+import SharePage from './pages/SharePage';
+import { useFeed } from './lib/feed';
 
 const NAV = [
   { path: 'spots', label: 'Spots', icon: '📍' },
   { path: 'log', label: 'Catches', icon: '🎣' },
+  { path: 'family', label: 'Family', icon: '👪' },
   { path: 'stats', label: 'Stats', icon: '📊' },
   { path: 'tracker', label: 'Tracker', icon: '🏆' },
   { path: 'rules', label: 'Rules', icon: '📘' },
@@ -21,6 +25,7 @@ const NAV = [
 export default function App() {
   const route = useRoute();
   const [section = 'spots', a, b] = route;
+  const { unseen } = useFeed();
 
   let page: JSX.Element;
   switch (section) {
@@ -34,6 +39,9 @@ export default function App() {
       if (a === 'new') page = <CatchForm />;
       else if (a && b === 'edit') page = <CatchForm catchId={a} />;
       else page = <CatchLogPage />;
+      break;
+    case 'family':
+      page = a === 'share' && b ? <SharePage catchId={b} /> : <FamilyPage />;
       break;
     case 'stats':
       page = <StatsPage />;
@@ -60,8 +68,12 @@ export default function App() {
       <nav className="bottom-nav" aria-label="Main">
         {NAV.map((n) => (
           <a key={n.path} href={`#/${n.path}`} className={section === n.path ? 'active' : ''} aria-current={section === n.path ? 'page' : undefined}>
-            <span className="nav-icon" aria-hidden>{n.icon}</span>
+            <span className="nav-icon" aria-hidden>
+              {n.icon}
+              {n.path === 'family' && unseen && <span className="nav-dot" />}
+            </span>
             <span>{n.label}</span>
+            {n.path === 'family' && unseen && <span className="sr-only">(new posts)</span>}
           </a>
         ))}
       </nav>

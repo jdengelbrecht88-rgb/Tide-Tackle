@@ -1,0 +1,260 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useCloud } from '../lib/cloud';
+import {
+  REACTIONS, addComment, deleteComment, deletePost, loadOlder, markFeedSeen, nameOf, refreshFeed, setMyName,
+  toggleReaction, useFeed, useFeedPhoto, type FeedComment, type FeedPost,
+} from '../lib/feed';
+import { useCatches } from '../lib/records';
+import { formatDate } from '../lib/time';
+
+function ago(iso: string): string {
+  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  if (s < 7 * 86400) return `${Math.round(s / 86400)} d ago`;
+  return new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+}
+
+const initial = (name: string) => name.trim().charAt(0).toUpperCase() || '?';
+
+export default function FamilyPage() {
+  const cloud = useCloud();
+  const feed = useFeed();
+
+  useEffect(() => {
+    if (cloud.userId && Date.now() - (feed.loadedAt ?? 0) > 15_000) void refreshFeed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloud.userId]);
+  useEffect(() => {
+    if (document.visibilityState === 'visible') markFeedSeen();
+  }, [feed.posts]);
+
+  if (cloud.status === 'off') {
+    return (
+      <>
+        <h1>Family</h1>
+        <p className="muted">The family feed needs cloud sync, which isn’t set up in this copy of the app.</p>
+      </>
+    );
+  }
+
+  if (!cloud.userId) {
+    return (
+      <>
+        <h1>Family</h1>
+        <section className="card">
+          <h2>See what the family is catching</h2>
+          <p className="small">Sign in to see catches the family has shared, and to share, comment and react.</p>
+          <a className="btn primary block" href="#/backup">{cloud.status === 'starting' ? 'Connecting…' : 'Sign in'}</a>
+        </section>
+      </>
+    );
+  }
+
+  const myName = feed.names[cloud.userId];
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>Family</h1>
+        <button className="btn" onClick={() => void refreshFeed()} disabled={feed.loading}>
+          {feed.loading ? 'Loading…' : 'Refresh'}
+        </button>
+      </header>
+
+      {!myName && <NameCard />}
+      {feed.error && <p className="error small" role="alert">{feed.error}</p>}
+
+      {feed.posts.length === 0 && !feed.loading && (
+        <section className="card">
+          <h2>Nothing shared yet</h2>
+          <p className="small">
+            Be the first: open a catch in <a href="#/log">Catches</a> and tap <strong>Share to family</strong>.
+          </p>
+        </section>
+      )}
+
+      <ul className="list">
+        {feed.posts.map((p) => (
+          <PostCard key={p.id} post={p} me={cloud.userId!} canComment={!!myName} isAdmin={feed.isAdmin} />
+        ))}
+      </ul>
+
+      {feed.hasMore && (
+        <button className="btn block" style={{ marginTop: '0.75rem' }} onClick={() => void loadOlder()} disabled={feed.loading}>
+          Show older posts
+        </button>
+      )}
+      {feed.posts.length > 0 && (
+        <p className="footer-link small muted">
+          Share a catch from <a href="#/log">Catches</a>. Only the family can see this.
+        </p>
+      )}
+    </>
+  );
+}
+
+export function NameCard({ compact }: { compact?: boolean }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await setMyName(name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className={compact ? 'form' : 'card form'} onSubmit={save}>
+      {!compact && <h2>What should the family call you?</h2>}
+      <label className="field">
+        <span className="field-label">Your name</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="given-name" placeholder="e.g. Sam" />
+        <span className="field-hint">Shown on your posts and comments.</span>
+      </label>
+      <button className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Save name'}</button>
+      {error && <p className="error small" role="alert">{error}</p>}
+    </form>
+  );
+}
+
+function PostCard({ post, me, canComment, isAdmin }: { post: FeedPost; me: string; canComment: boolean; isAdmin: boolean }) {
+  const photo = useFeedPhoto(post.photoPath);
+  const catches = useCatches();
+  const [error, setError] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const mine = post.userId === me;
+  const name = mine ? 'You' : nameOf(post.userId);
+  const canEdit = mine && catches.some((c) => c.id === post.catchId);
+  const run = (fn: () => Promise<void>) => {
+    setError('');
+    fn().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  };
+
+  const remove = () => {
+    const msg = mine ? 'Remove this post from the family feed? Your catch stays in your log.' : `Remove ${nameOf(post.userId)}’s post for everyone?`;
+    if (confirm(msg)) run(() => deletePost(post));
+  };
+
+  const size = [post.lengthCm != null && `${post.lengthCm} cm`, post.weightKg != null && `${post.weightKg} kg`, post.bait && `on ${post.bait}`]
+    .filter(Boolean)
+    .join(' · ');
+  const comments = showAll ? post.comments : post.comments.slice(-3);
+
+  return (
+    <li className="card post">
+      <div className="post-head">
+        <span className="avatar" aria-hidden>{initial(mine ? nameOf(me) : name)}</span>
+        <div className="post-who">
+          <strong>{name}</strong>
+          <span className="muted small">
+            {formatDate(post.caughtOn)}
+            {post.area && ` · ${post.area}`}
+          </span>
+        </div>
+        <span className="muted small post-ago">{ago(post.createdAt)}</span>
+      </div>
+
+      {post.photoPath &&
+        (photo ? <img className="post-photo" src={photo} alt={post.species} /> : <div className="post-photo placeholder" aria-label="Photo loading" />)}
+
+      <h2 className="post-species">{post.species}</h2>
+      {size && <div className="small">{size}</div>}
+      {post.caption && <p className="post-caption">{post.caption}</p>}
+
+      <div className="reactions" role="group" aria-label="Reactions">
+        {REACTIONS.map((emoji) => {
+          const who = post.reactions.filter((r) => r.emoji === emoji);
+          const on = who.some((r) => r.userId === me);
+          return (
+            <button
+              key={emoji}
+              type="button"
+              className={`reaction${on ? ' on' : ''}`}
+              aria-pressed={on}
+              title={who.map((r) => (r.userId === me ? 'You' : nameOf(r.userId))).join(', ')}
+              onClick={() => run(() => toggleReaction(post.id, emoji))}
+            >
+              <span aria-hidden>{emoji}</span>
+              {who.length > 0 && <span className="reaction-count">{who.length}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      {post.comments.length > 3 && !showAll && (
+        <button type="button" className="link-btn small" onClick={() => setShowAll(true)}>
+          Show all {post.comments.length} comments
+        </button>
+      )}
+      {comments.length > 0 && (
+        <ul className="comments">
+          {comments.map((c) => (
+            <CommentRow key={c.id} c={c} me={me} canDelete={c.userId === me || isAdmin} onDelete={() => run(() => deleteComment(c))} />
+          ))}
+        </ul>
+      )}
+
+      {canComment ? <CommentBox postId={post.id} onError={setError} /> : <p className="muted small">Add your name at the top to comment.</p>}
+
+      {error && <p className="error small" role="alert">{error}</p>}
+
+      {(canEdit || mine || isAdmin) && (
+        <div className="post-actions">
+          {canEdit && <a href={`#/family/share/${encodeURIComponent(post.catchId)}`}>Edit post</a>}
+          {(mine || isAdmin) && (
+            <button type="button" className="link-btn danger-text" onClick={remove}>Remove post</button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function CommentRow({ c, me, canDelete, onDelete }: { c: FeedComment; me: string; canDelete: boolean; onDelete: () => void }) {
+  return (
+    <li className="comment">
+      <div>
+        <strong>{c.userId === me ? 'You' : nameOf(c.userId)}</strong> {c.body}
+        <span className="muted small"> · {ago(c.createdAt)}</span>
+      </div>
+      {canDelete && (
+        <button type="button" className="comment-delete" aria-label="Delete comment" onClick={() => confirm('Delete this comment?') && onDelete()}>
+          ×
+        </button>
+      )}
+    </li>
+  );
+}
+
+function CommentBox({ postId, onError }: { postId: string; onError: (m: string) => void }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    onError('');
+    try {
+      await addComment(postId, text);
+      setText('');
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="comment-box" onSubmit={send}>
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment…" maxLength={1000} aria-label="Comment" enterKeyHint="send" />
+      <button className="btn" disabled={busy || !text.trim()}>{busy ? '…' : 'Send'}</button>
+    </form>
+  );
+}

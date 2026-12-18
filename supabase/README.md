@@ -4,7 +4,7 @@ Cloud sync is optional. Until `src/config/cloud.ts` has a project URL and key, t
 
 About 10 minutes in the Supabase dashboard (<https://supabase.com/dashboard>). Menu names can shift a little between dashboard versions.
 
-1. **Create the tables and security rules.** Open **SQL Editor → New query**, paste all of [`001_private_sync.sql`](001_private_sync.sql) and click **Run**. It's safe to run again.
+1. **Create the tables and security rules.** Open **SQL Editor → New query**, paste all of [`001_private_sync.sql`](001_private_sync.sql) and click **Run**. Then do the same with [`002_family_feed.sql`](002_family_feed.sql) for the family feed. Both are safe to run again. To make someone an admin who can remove any post or comment, run the line at the end of `002_family_feed.sql` with their email.
 
 2. **Only invited people can sign in.** Go to **Authentication → Sign In / Providers** (and under **URL Configuration**, set the Site URL to the app's address and add it to the redirect URLs, for example `https://<you>.github.io/Tide-Tackle/**`):
    - Make sure **Email** is enabled.

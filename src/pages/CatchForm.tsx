@@ -6,6 +6,8 @@ import { go, hashParams } from '../router';
 import { nowMelbourne } from '../lib/time';
 import type { CatchEntry } from '../types';
 import { BackLink, Field } from '../components/ui';
+import { useCloud } from '../lib/cloud';
+import { unshareCatch, useFeed } from '../lib/feed';
 import { TRACKED_SPECIES } from '../config/species';
 import { usePhotoUrl } from '../components/usePhotoUrl';
 
@@ -13,6 +15,8 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
   const spots = useSpots();
   const catches = useCatches();
   const existing = catches.find((c) => c.id === catchId);
+  const cloud = useCloud();
+  const feed = useFeed();
   const presetSpot = hashParams().get('spot');
 
   const [dateTime, setDateTime] = useState(existing?.dateTime ?? nowMelbourne());
@@ -118,7 +122,9 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
   };
 
   const remove = async () => {
-    if (!existing || !confirm('Delete this catch?')) return;
+    const shared = !!existing && feed.mySharedCatchIds.includes(existing.id);
+    if (!existing || !confirm(shared ? 'Delete this catch? Its family post will be removed too.' : 'Delete this catch?')) return;
+    if (shared) await unshareCatch(existing.id).catch(() => undefined);
     if (existing.photoId) await deletePhoto(existing.photoId).catch(() => undefined);
     await deleteCatch(existing.id);
     go('/log');
@@ -194,6 +200,11 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
         <button className="btn primary block" type="submit" disabled={saving}>
           {saving ? 'Saving…' : 'Save catch'}
         </button>
+        {existing && cloud.userId && (
+          <a className="btn block" href={`#/family/share/${encodeURIComponent(existing.id)}`}>
+            {feed.mySharedCatchIds.includes(existing.id) ? '✓ Shared with family · Edit post' : '👪 Share to family'}
+          </a>
+        )}
         {existing && (
           <button type="button" className="btn danger block" onClick={remove}>Delete catch</button>
         )}

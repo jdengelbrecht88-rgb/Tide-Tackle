@@ -35,6 +35,12 @@ const set = (patch: Partial<CloudState>) => {
   listeners.forEach((l) => l());
 };
 
+export const getCloud = (): CloudState => state;
+export function subscribeCloud(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
 export function useCloud(): CloudState {
   return useSyncExternalStore(
     (l) => {
@@ -46,7 +52,7 @@ export function useCloud(): CloudState {
 }
 
 let clientPromise: Promise<SupabaseClient> | null = null;
-function getClient(): Promise<SupabaseClient> {
+export function getClient(): Promise<SupabaseClient> {
   clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) =>
     createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
@@ -136,7 +142,7 @@ async function runSync() {
 
 export const syncNow = () => scheduleSync(0);
 
-function friendly(e: unknown): string {
+export function friendly(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   if (/signups not allowed|user not found/i.test(msg)) return 'That email isn’t on the family list yet. Ask whoever runs the app to invite you.';
   if (/expired|invalid/i.test(msg) && /token|otp|code/i.test(msg)) return 'That code is wrong or has expired. Ask for a new one.';

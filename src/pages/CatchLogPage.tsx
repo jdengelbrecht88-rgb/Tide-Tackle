@@ -1,6 +1,7 @@
 import { useCatches, useSpots } from '../lib/records';
 import { KEYS, useStored } from '../lib/storage';
 import { useCloud } from '../lib/cloud';
+import { useFeed } from '../lib/feed';
 import { compass, formatDate, formatTime } from '../lib/time';
 import type { CatchEntry, Spot } from '../types';
 import { usePhotoUrl } from '../components/usePhotoUrl';
@@ -50,6 +51,7 @@ function BackupNudge() {
 
 function CatchCard({ c, spot }: { c: CatchEntry; spot?: Spot }) {
   const photo = usePhotoUrl(c.photoId);
+  const shared = useFeed().mySharedCatchIds.includes(c.id);
   const k = c.conditions;
   return (
     <li className="card catch-card">
@@ -57,7 +59,10 @@ function CatchCard({ c, spot }: { c: CatchEntry; spot?: Spot }) {
         <div className="catch-main">
           {photo ? <img className="thumb" src={photo} alt={c.species} /> : <div className="thumb placeholder" aria-hidden>🐟</div>}
           <div>
-            <h2>{c.species}</h2>
+            <h2>
+              {c.species}
+              {shared && <span className="shared-pill">👪 Shared</span>}
+            </h2>
             <div className="muted small">
               {formatDate(c.dateTime)} · {formatTime(c.dateTime)} · {spot?.name ?? 'Deleted spot'}
             </div>

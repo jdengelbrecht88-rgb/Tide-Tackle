@@ -97,6 +97,8 @@ The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routin
 | `src/config/licences.ts` | Licence summary per state for the Rules tab |
 | `src/components/SpotsMap.tsx` | The map (Leaflet + OpenStreetMap tiles) |
 | `src/api/geocode.ts` | Place-name suggestions (OpenStreetMap Nominatim) |
+| `src/lib/feed.ts` | Family feed: loading, sharing, comments, reactions, offline copy |
+| `src/config/regions.ts` | Rough fishing areas used when sharing a catch |
 | `src/pages/*` | Screens |
 
 ## How the bite score works
@@ -143,9 +145,20 @@ Signing in backs up spots, catches and photos to your own Supabase project and k
 
 - **The phone stays the main copy.** Everything still works offline. Changes are marked "dirty" and uploaded in the background: a few seconds after an edit, when signal returns, when the app comes to the foreground, and every 5 minutes while it's open.
 - **Merging:** the server keeps the newest copy of each record (`updated_at`). Phones pull whatever changed since their last pull, and deletions sync too.
-- **Sign-in:** a 6-digit code is emailed to you. Only people you've added in the dashboard can sign in.
-- **Privacy:** row-level security keeps each person's data private to them. Sharing with family comes with the community feed (step 4).
+- **Sign-in:** a 6-digit code is emailed to you (Android can also tap the link). Only people you've added in the dashboard can sign in.
+- **Privacy:** row-level security keeps each person's data private to them. Nothing is shared unless you share it to the family feed.
 - **Code:** `src/lib/sync.ts` (engine), `src/lib/remote.ts` (Supabase calls), `src/lib/cloud.ts` (sign-in and scheduling), `src/components/CloudCard.tsx` (UI), `src/config/cloud.ts` (project URL and key).
+
+## Family feed
+
+The **Family** tab shows catches the family has shared, newest first, with comments and reactions (🎣 👏 😮 😂). It needs cloud sync.
+
+- **Sharing is opt-in.** Open a catch and tap **Share to family**. A post shows the photo, species, size, the bait (optional), the day caught, a rough area and a caption. It never includes the exact spot, GPS position, time of day, weather or your notes. The area is suggested from `src/config/regions.ts` and you can change it.
+- **Editing:** share again to update the post. Deleting the catch removes its post too.
+- **Who can do what:** everyone signed in can read the feed. People can only add or remove their own posts, comments and reactions. Admins (the `admins` table) can remove any post or comment.
+- **New posts:** a red dot on the Family tab means something new from someone else since you last looked.
+- **Offline:** the last loaded feed and its photos stay on the phone. Posting, commenting and reacting need signal.
+- **Code:** `src/lib/feed.ts`, `src/pages/FamilyPage.tsx`, `src/pages/SharePage.tsx`, database rules in `supabase/002_family_feed.sql`.
 
 ## Maps & place names
 

@@ -4,6 +4,7 @@ import App from './App';
 import { registerServiceWorker } from './lib/pwa';
 import { initData } from './lib/records';
 import { startCloud } from './lib/cloud';
+import { startFeed } from './lib/feed';
 import './styles.css';
 
 registerServiceWorker();
@@ -16,4 +17,5 @@ void initData().then(() => {
     </React.StrictMode>,
   );
   void startCloud();
+  startFeed();
 });
