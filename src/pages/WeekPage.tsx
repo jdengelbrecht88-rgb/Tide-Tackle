@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSpots } from '../lib/records';
-import { getForecast } from '../api/openMeteo';
+import { getCachedForecast, getForecast } from '../api/openMeteo';
 import { planWeek, windowLabel, type SpotDay, type WeekPlan } from '../lib/week';
 import { formatDate, nowMelbourne, todayMelbourne } from '../lib/time';
 import type { Forecast, Spot } from '../types';
@@ -9,7 +9,7 @@ import { BackLink, ScoreBadge, SPOT_ICON } from '../components/ui';
 const MAX_SPOTS = 12;
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-function dayName(date: string): string {
+export function dayName(date: string): string {
   if (date === todayMelbourne()) return 'Today';
   const tomorrow = new Date(Date.parse(`${todayMelbourne()}T00:00Z`) + 86400000).toISOString().slice(0, 10);
   if (date === tomorrow) return 'Tomorrow';
@@ -17,10 +17,24 @@ function dayName(date: string): string {
 }
 
 /** Forecasts for your spots (cached for an hour each), and the week's plan. */
-export function useWeekPlan(): { plan: WeekPlan | null; loading: boolean; failed: string[]; spots: Spot[] } {
+export interface WeekData {
+  plan: WeekPlan | null;
+  loading: boolean;
+  failed: string[];
+  spots: Spot[];
+  forecasts: Map<string, Forecast>;
+}
+
+export function useWeekPlan(): WeekData {
   const spots = useSpots().slice(0, MAX_SPOTS);
   const key = spots.map((s) => `${s.id}:${s.lat}:${s.lon}:${s.type}`).join('|');
-  const [items, setItems] = useState<Array<{ spot: Spot; forecast: Forecast }>>([]);
+  // Start from the forecasts saved on the phone, so there's an answer straight away; then refresh.
+  const [items, setItems] = useState<Array<{ spot: Spot; forecast: Forecast }>>(() =>
+    spots.flatMap((spot) => {
+      const forecast = getCachedForecast(spot.id);
+      return forecast ? [{ spot, forecast }] : [];
+    }),
+  );
   const [failed, setFailed] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -36,7 +50,8 @@ export function useWeekPlan(): { plan: WeekPlan | null; loading: boolean; failed
       ),
     ).then((rs) => {
       if (cancelled) return;
-      setItems(rs.filter((r): r is { spot: Spot; forecast: Forecast } => r.forecast != null));
+      const fresh = rs.filter((r): r is { spot: Spot; forecast: Forecast } => r.forecast != null);
+      if (fresh.length) setItems(fresh);
       setFailed(rs.filter((r) => !r.forecast).map((r) => r.spot.name));
       setLoading(false);
     });
@@ -47,7 +62,8 @@ export function useWeekPlan(): { plan: WeekPlan | null; loading: boolean; failed
   }, [key]);
 
   const plan = useMemo(() => (items.length ? planWeek(items, nowMelbourne()) : null), [items]);
-  return { plan, loading, failed, spots };
+  const forecasts = useMemo(() => new Map(items.map((i) => [i.spot.id, i.forecast])), [items]);
+  return { plan, loading, failed, spots, forecasts };
 }
 
 export function headline(b: SpotDay): string {
@@ -137,8 +153,8 @@ export default function WeekPage() {
 }
 
 /** Small card for the top of the Spots list. */
-export function WeekCard() {
-  const { plan, loading, spots } = useWeekPlan();
+export function WeekCard({ week }: { week: WeekData }) {
+  const { plan, loading, spots } = week;
   if (!spots.length) return null;
   const unsafeDays = plan?.days.filter((d) => d.spots.every((s) => s.warnings.some((w) => w.level === 'unsafe'))).length ?? 0;
   return (

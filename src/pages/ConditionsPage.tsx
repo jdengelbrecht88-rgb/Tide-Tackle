@@ -57,6 +57,11 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
   }, [forecast, selectedDay]);
   const dayScores = dayIdx.map((i) => scores[i]);
   const windows = useMemo(() => topWindows(dayScores), [dayScores.map((s) => s.score).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Best first; windows that have already finished today go to the end.
+  const nowHour = nowMelbourne().slice(0, 13);
+  const ranked = windows
+    .map((w) => ({ w, passed: w.end.slice(0, 13) < nowHour }))
+    .sort((a, b) => Number(a.passed) - Number(b.passed) || b.w.peak.score - a.w.peak.score || b.w.avg - a.w.avg);
 
   if (!spot) {
     return (
@@ -163,11 +168,11 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
 
           <h2>Best bite windows · {selectedDay && formatDate(selectedDay)}</h2>
           <ol className="list">
-            {windows.map((w, i) => (
-              <li key={w.start} className="card window">
+            {ranked.map(({ w, passed }, i) => (
+              <li key={w.start} className={`card window${passed ? ' passed' : ''}`}>
                 <div className="window-head">
                   <div>
-                    <div className="muted small">#{i + 1}</div>
+                    <div className="muted small">{passed ? 'Earlier today' : i === 0 ? '★ Best' : `#${i + 1}`}</div>
                     <div className="big">
                       {formatTime(w.start)}
                       {w.end !== w.start && `–${formatTime(endOfHour(w.end))}`}

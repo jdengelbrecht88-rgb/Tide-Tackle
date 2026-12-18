@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useCatches } from '../lib/records';
-import { formatTime } from '../lib/time';
+import { formatTime, todayMelbourne } from '../lib/time';
+import { speciesOf } from '../lib/bests';
 import StatsRecords from './StatsRecords';
 import StatsInsights from './StatsInsights';
 
@@ -48,7 +49,8 @@ function StatsOverview({ catches }: { catches: ReturnType<typeof useCatches> }) 
   const byWind = WIND_BANDS.map(() => 0);
   let noWind = 0;
   for (const c of catches) {
-    bySpecies.set(c.species, (bySpecies.get(c.species) ?? 0) + 1);
+    const sp = speciesOf(c);
+    bySpecies.set(sp, (bySpecies.get(sp) ?? 0) + 1);
     byHour[Number(c.dateTime.slice(11, 13))]++;
     const w = c.conditions?.windKmh;
     if (w == null) noWind++;
@@ -59,7 +61,9 @@ function StatsOverview({ catches }: { catches: ReturnType<typeof useCatches> }) 
   const hourBars: Bar[] = byHour.map((value, h) => ({ label: formatTime(`T${String(h).padStart(2, '0')}:00`), value }));
   const windBars: Bar[] = WIND_BANDS.map((b, i) => ({ label: b.label, value: byWind[i] }));
 
-  const biggest = catches.filter((c) => c.lengthCm != null).sort((a, b) => (b.lengthCm ?? 0) - (a.lengthCm ?? 0))[0];
+  const month = todayMelbourne().slice(0, 7);
+  const thisMonth = catches.filter((c) => c.dateTime.startsWith(month));
+  const monthSpecies = new Set(thisMonth.map(speciesOf)).size;
   const topHour = byHour.indexOf(Math.max(...byHour));
 
   return (
@@ -84,9 +88,9 @@ function StatsOverview({ catches }: { catches: ReturnType<typeof useCatches> }) 
               <div className="hero">{formatTime(`T${String(topHour).padStart(2, '0')}:00`)}</div>
             </div>
             <div className="card tile">
-              <div className="muted small">Longest</div>
-              <div className="hero">{biggest ? `${biggest.lengthCm} cm` : '–'}</div>
-              {biggest && <div className="muted small">{biggest.species}</div>}
+              <div className="muted small">This month</div>
+              <div className="hero">{thisMonth.length}</div>
+              {thisMonth.length > 0 && <div className="muted small">{monthSpecies} species</div>}
             </div>
           </section>
 

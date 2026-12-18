@@ -5,6 +5,7 @@ import { useFeed } from '../lib/feed';
 import { compass, formatDate, formatTime } from '../lib/time';
 import type { CatchEntry } from '../types';
 import { placeName } from '../lib/place';
+import { TIDE_LABEL, moonAt } from '../lib/catchContext';
 import { usePhotoUrl } from '../components/usePhotoUrl';
 
 export default function CatchLogPage() {
@@ -54,6 +55,7 @@ function CatchCard({ c, where }: { c: CatchEntry; where: string }) {
   const photo = usePhotoUrl(c.photoId);
   const shared = useFeed().mySharedCatchIds.includes(c.id);
   const k = c.conditions;
+  const moon = moonAt(c.dateTime);
   return (
     <li className="card catch-card">
       <a className="card-link" href={`#/log/${c.id}/edit`}>
@@ -72,15 +74,12 @@ function CatchCard({ c, where }: { c: CatchEntry; where: string }) {
             </div>
           </div>
         </div>
-        {k ? (
-          <div className="small muted cond-line">
-            💨 {k.windKmh != null ? `${Math.round(k.windKmh)} km/h ${compass(k.windDirDeg)}` : '–'} · 🌡 {k.temperatureC != null ? `${Math.round(k.temperatureC)}°C` : '–'} · ⏲{' '}
-            {k.pressureHpa != null ? `${Math.round(k.pressureHpa)} hPa` : '–'} · 🌧 {k.precipMm ?? '–'} mm
-            {k.waveHeightM != null && ` · 🌊 ${k.waveHeightM.toFixed(1)} m`}
-          </div>
-        ) : (
-          <div className="small muted cond-line">{c.conditionsNote ?? 'No conditions attached.'}</div>
-        )}
+        <div className="cond-chips small">
+          {c.context?.tide && <span className="chip">🌊 {TIDE_LABEL[c.context.tide]}</span>}
+          {k?.windKmh != null && <span className="chip">💨 {Math.round(k.windKmh)} km/h {compass(k.windDirDeg)}</span>}
+          <span className="chip">{moon.emoji} {moon.name}</span>
+          {!k && !c.context && c.conditionsNote && <span className="muted">{c.conditionsNote}</span>}
+        </div>
         {c.notes && <p className="small">{c.notes}</p>}
       </a>
     </li>

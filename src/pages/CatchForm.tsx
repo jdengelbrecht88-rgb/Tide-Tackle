@@ -7,7 +7,7 @@ import ConditionsSummary from '../components/ConditionsSummary';
 import { buildContext } from '../lib/catchContext';
 import { deletePhoto, downscale, putPhoto } from '../lib/photos';
 import { go, hashParams } from '../router';
-import { nowMelbourne } from '../lib/time';
+import { formatDate, formatTime, nowMelbourne, todayMelbourne } from '../lib/time';
 import type { CatchEntry, CatchPlace, Spot } from '../types';
 import { BackLink, Field } from '../components/ui';
 import { useCloud } from '../lib/cloud';
@@ -28,6 +28,8 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
   const [spotId, setSpotId] = useState(existing?.spotId ?? presetSpot ?? spots[0]?.id ?? '');
   const [place, setPlace] = useState<CatchPlace | null>(existing?.place ?? null);
   const [locating, setLocating] = useState(false);
+  // Date and spot are usually right already: show them as one line until "Change" is tapped.
+  const [whenOpen, setWhenOpen] = useState(false);
   const [species, setSpecies] = useState(existing?.species ?? '');
   const [lengthCm, setLengthCm] = useState(existing?.lengthCm?.toString() ?? '');
   const [weightKg, setWeightKg] = useState(existing?.weightKg?.toString() ?? '');
@@ -173,53 +175,73 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
   };
 
   const shownPhoto = previewUrl ?? existingPhotoUrl;
+  const whenText = `${dateTime.slice(0, 10) === todayMelbourne() ? 'Today' : formatDate(dateTime)} ${formatTime(dateTime)}`;
+  const whereText = place ? `📍 ${place.name || 'My location'}` : spot?.name ?? 'No spot yet';
+  const expanded = whenOpen || (!place && !spot);
+
+  const whenWhere = () =>
+    expanded ? (
+      <div className="when-where open">
+          <Field label="Date & time">
+            <input type="datetime-local" value={dateTime} onChange={(e) => setDateTime(e.target.value)} />
+          </Field>
+          {place ? (
+            <div className="field">
+              <span className="field-label">Where</span>
+              <div className="place-card">
+                <input aria-label="Place name" value={place.name} onChange={(e) => setPlace({ ...place, name: e.target.value })} maxLength={120} />
+                <div className="muted small">📍 {place.lat.toFixed(5)}, {place.lon.toFixed(5)}</div>
+                <div className="toolbar">
+                  <button type="button" className="btn" onClick={() => void saveAsSpot()}>＋ Save as a spot</button>
+                  <button type="button" className="btn" onClick={() => setPlace(null)} disabled={spots.length === 0}>Pick a spot instead</button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <Field label="Spot">
+              {spots.length > 0 && (
+                <select value={spotId} onChange={(e) => setSpotId(e.target.value)}>
+                  {spots.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          )}
+          {!place && (
+            <button type="button" className="btn block" onClick={() => void locateMe()} disabled={locating}>
+              {locating ? 'Finding you…' : '📍 Use my location'}
+            </button>
+          )}
+        {whenOpen && (
+          <button type="button" className="link-btn" onClick={() => setWhenOpen(false)}>Done</button>
+        )}
+      </div>
+    ) : (
+      <div className="when-where">
+        <span>
+          <strong>{whenText}</strong> · {whereText}
+        </span>
+        <button type="button" className="link-btn" onClick={() => setWhenOpen(true)}>Change</button>
+      </div>
+    );
 
   return (
     <>
       <BackLink href="#/log">Catches</BackLink>
       <h1>{existing ? 'Edit catch' : 'Log a catch'}</h1>
       <form className="form" onSubmit={submit}>
-        <Field label="Date & time">
-          <input type="datetime-local" value={dateTime} onChange={(e) => setDateTime(e.target.value)} />
-        </Field>
-        {place ? (
-          <div className="field">
-            <span className="field-label">Where</span>
-            <div className="place-card">
-              <input aria-label="Place name" value={place.name} onChange={(e) => setPlace({ ...place, name: e.target.value })} maxLength={120} />
-              <div className="muted small">📍 {place.lat.toFixed(5)}, {place.lon.toFixed(5)}</div>
-              <div className="toolbar">
-                <button type="button" className="btn" onClick={() => void saveAsSpot()}>＋ Save as a spot</button>
-                <button type="button" className="btn" onClick={() => setPlace(null)} disabled={spots.length === 0}>Pick a spot instead</button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <Field label="Spot">
-            {spots.length > 0 && (
-              <select value={spotId} onChange={(e) => setSpotId(e.target.value)}>
-                {spots.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-            )}
-          </Field>
-        )}
-        {!place && (
-          <button type="button" className="btn block" onClick={() => void locateMe()} disabled={locating}>
-            {locating ? 'Finding you…' : '📍 Use my location'}
-          </button>
-        )}
+        {whenWhere()}
         <div className="field">
           <span className="field-label">Photo</span>
           {shownPhoto && <img className="photo-preview" src={shownPhoto} alt="Catch" />}
-          <div className="toolbar">
+          <div className="toolbar photo-btns">
             <label className="btn">
-              📷 {shownPhoto ? 'Take a new photo' : 'Take photo'}
+              📷 {shownPhoto ? 'Retake' : 'Camera'}
               <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
             <label className="btn">
-              🖼️ {shownPhoto ? 'Choose another' : 'Choose from phone'}
+              🖼️ {shownPhoto ? 'Choose another' : 'From photos'}
               <input type="file" accept="image/*" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
             {shownPhoto && (

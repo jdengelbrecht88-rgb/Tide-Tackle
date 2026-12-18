@@ -394,3 +394,18 @@ ul.plain { list-style: none; padding: 0; margin: 0.4rem 0 0.6rem; display: grid;
 .recent-ids { list-style: none; padding: 0; margin: 0; }
 .recent-ids li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
 .recent-ids li:last-child { border-bottom: 0; }
+.card.window.passed { opacity: 0.55; }
+.spot-title-text { flex: 1; min-width: 0; }
+.spot-now .score-badge { min-width: 56px; padding: 0.25rem 0.45rem; }
+.spot-now .score-badge strong { font-size: 1.15rem; }
+.spot-next { margin-top: 0.5rem; }
+
+/* Catch form: compact when/where line */
+.when-where { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+.when-where > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.when-where.open { display: grid; gap: 0.75rem; justify-content: stretch; align-items: stretch; }
+.when-where.open > .link-btn { justify-self: end; }
+.photo-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.photo-btns .btn { width: 100%; }
+.cond-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+.cond-chips .chip { font-size: 0.8rem; white-space: nowrap; }
