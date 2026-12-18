@@ -1,11 +1,11 @@
-import { useCatches, useSpots } from '../lib/storage';
+import { useCatches, useSpots } from '../lib/records';
 import { buildTracker, type CaughtSpecies } from '../lib/tracker';
 import { SPECIES_GROUPS, TRACKED_SPECIES } from '../config/species';
 import { formatDate } from '../lib/time';
 
 export default function TrackerPage() {
-  const [catches] = useCatches();
-  const [spots] = useSpots();
+  const catches = useCatches();
+  const spots = useSpots();
   const { caught, todo, others } = buildTracker(catches, TRACKED_SPECIES);
   const total = TRACKED_SPECIES.length;
   const spotName = (id: string) => spots.find((s) => s.id === id)?.name ?? 'Deleted spot';

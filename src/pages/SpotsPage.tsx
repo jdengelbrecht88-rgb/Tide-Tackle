@@ -1,10 +1,10 @@
-import { useSpots } from '../lib/storage';
+import { useSpots } from '../lib/records';
 import { SPOT_ICON } from '../components/ui';
 import SpotsMap from '../components/SpotsMap';
 import { hashParams } from '../router';
 
 export default function SpotsPage() {
-  const [spots] = useSpots();
+  const spots = useSpots();
   const view = hashParams().get('view') === 'map' ? 'map' : 'list';
   return (
     <>
@@ -50,6 +50,9 @@ export default function SpotsPage() {
               </li>
             ))}
           </ul>
+          <p className="footer-link">
+            <a href="#/backup">Backup, restore or share your spots</a>
+          </p>
         </>
       )}
     </>

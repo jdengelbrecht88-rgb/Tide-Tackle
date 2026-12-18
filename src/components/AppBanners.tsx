@@ -1,15 +1,22 @@
 import { KEYS, useStored } from '../lib/storage';
+import { useStorageError } from '../lib/records';
 import { useInstallOption, useOnline, useUpdateReady } from '../lib/pwa';
 
 /** Offline notice, "update ready" prompt and the install hint, shown above every page. */
 export default function AppBanners({ showInstall }: { showInstall: boolean }) {
   const online = useOnline();
+  const storageError = useStorageError();
   const [updateReady, applyUpdate] = useUpdateReady();
   const { kind, install } = useInstallOption();
   const [dismissed, setDismissed] = useStored<boolean>(KEYS.installDismissed, false);
 
   return (
     <>
+      {storageError && (
+        <div className="banner banner-offline" role="alert">
+          <span>{storageError}</span>
+        </div>
+      )}
       {!online && (
         <div className="banner banner-offline" role="status">
           <span><strong>Offline</strong> · showing saved data. New forecasts load back in signal.</span>

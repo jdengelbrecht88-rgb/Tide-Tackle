@@ -1,31 +1,14 @@
 /**
- * Catch photos are stored in IndexedDB (localStorage is only ~5 MB).
- * Images are downscaled to ~1024 px JPEG before saving.
+ * Catch photos live in IndexedDB (see src/lib/db.ts), downscaled to about
+ * 1024 px JPEG before saving. Re-encoding through a canvas also drops the
+ * photo's hidden metadata, including any GPS position.
  */
-const DB = 'tide-and-tackle';
-const STORE = 'photos';
+import { getKeys, getOne, writeTx } from './db';
 
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await open();
-  return new Promise((resolve, reject) => {
-    const req = fn(db.transaction(STORE, mode).objectStore(STORE));
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-export const putPhoto = (id: string, blob: Blob) => tx('readwrite', (s) => s.put(blob, id));
-export const getPhoto = (id: string) => tx<Blob | undefined>('readonly', (s) => s.get(id));
-export const deletePhoto = (id: string) => tx('readwrite', (s) => s.delete(id));
+export const putPhoto = (id: string, blob: Blob) => writeTx(['photos'], (s) => void s('photos').put(blob, id));
+export const getPhoto = (id: string) => getOne<Blob>('photos', id);
+export const deletePhoto = (id: string) => writeTx(['photos'], (s) => void s('photos').delete(id));
+export const listPhotoIds = () => getKeys('photos');
 
 export async function downscale(file: File, maxPx = 1024, quality = 0.8): Promise<Blob> {
   const bitmap = await createImageBitmap(file);

@@ -86,8 +86,12 @@ The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routin
 | `src/lib/tides.ts` | Highs, lows and rising/falling from the free sea-level curve |
 | `src/components/TideChart.tsx` | Tide curve on the Conditions screen |
 | `src/lib/moon.ts` | Moon phase calculation (no API needed) |
-| `src/lib/storage.ts` | localStorage hooks and keys |
-| `src/lib/photos.ts` | Catch photos in IndexedDB, resized to 1024 px |
+| `src/lib/db.ts` | The phone's IndexedDB database (spots, catches, photos, meta) |
+| `src/lib/records.ts` | Spots and catches: in-memory store, save/delete, migration, newest-wins merge |
+| `src/lib/backup.ts` | Backup files: build, check, preview and restore |
+| `src/pages/BackupPage.tsx` | Backup & restore screen |
+| `src/lib/storage.ts` | Small settings and the forecast cache in localStorage |
+| `src/lib/photos.ts` | Catch photos, resized to 1024 px |
 | `src/seed.ts` | Seed spots |
 | `src/config/species.ts` | **Species on the Tracker tab** (names and aliases) |
 | `src/config/licences.ts` | Licence summary per state for the Rules tab |
@@ -113,12 +117,25 @@ The **top windows** come from a greedy pick. The app takes the best hour of the 
 
 ## Data & privacy
 
-- Everything is stored in your browser: spots, catches and trips in `localStorage`, photos in IndexedDB. Clearing site data deletes it, and nothing is backed up to a server.
+- Everything is stored on the phone, in the browser's IndexedDB database: spots, catches and photos. Nothing is sent to a server. Uninstalling the app or clearing site data deletes it, so use **Backup & restore** (below).
+- Each record carries an `updatedAt` time. Deleted records are kept as small "tombstones" (just an id and time), so a restore, or cloud sync later, doesn't bring them back. Data from versions before IndexedDB (in `localStorage`) is moved across automatically the first time the new version opens.
+- Photos are downsized to 1024 px. Re-encoding them also strips hidden metadata such as GPS position.
 - Each forecast is cached for an hour and reused when you're offline. The app tells you when it is showing a saved forecast.
 - When you save a catch, the app takes the conditions from the cached forecast if it covers that hour. Otherwise it asks Open-Meteo for that date: the forecast API for roughly the last 3 months, and the historical archive for older catches (archive data has no waves). If you're offline when you save, the catch is still saved and marked "Conditions not attached".
 - Forecast times are always in Australia/Melbourne time.
 - Waves are skipped for **river** spots, because the Marine API snaps to the nearest sea grid cell and would show bay swell for a river. The grid is coarse (about 5 km), so treat wave heights for bay piers as a guide only.
 - Open-Meteo's free tier is for non-commercial use and has a daily request limit. The 1-hour cache keeps a single user well under it.
+
+## Backup & restore
+
+The **Backup & restore** screen is linked from the bottom of the Catches and Spots tabs. The Catches tab also nudges you if you've never backed up, or not in 30 days.
+
+- **Back up:** one `.json` file with your spots, catches and photos (about 150–300 KB per photo). Download saves it to the phone's Downloads folder. Where the phone allows sharing files, **Share** sends it to Google Drive, email or a chat.
+- **Share your spots:** a small file with only your spots, for family to load on their phone.
+- **Restore:** pick a backup or spots file and the app shows what it will change before you confirm.
+  - New items are added and newer copies replace older ones.
+  - Nothing is duplicated, and restoring the same file twice changes nothing.
+  - It's all-or-nothing: if anything fails, nothing is changed.
 
 ## Maps & place names
 

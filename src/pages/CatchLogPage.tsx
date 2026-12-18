@@ -1,11 +1,12 @@
-import { useCatches, useSpots } from '../lib/storage';
+import { useCatches, useSpots } from '../lib/records';
+import { KEYS, useStored } from '../lib/storage';
 import { compass, formatDate, formatTime } from '../lib/time';
 import type { CatchEntry, Spot } from '../types';
 import { usePhotoUrl } from '../components/usePhotoUrl';
 
 export default function CatchLogPage() {
-  const [catches] = useCatches();
-  const [spots] = useSpots();
+  const catches = useCatches();
+  const spots = useSpots();
   const sorted = [...catches].sort((a, b) => b.dateTime.localeCompare(a.dateTime));
   return (
     <>
@@ -13,13 +14,34 @@ export default function CatchLogPage() {
         <h1>Catch log</h1>
         <a className="btn primary" href="#/log/new">+ Add catch</a>
       </header>
+      {sorted.length > 0 && <BackupNudge />}
       {sorted.length === 0 && <p className="muted">No catches yet. Tight lines!</p>}
       <ul className="list">
         {sorted.map((c) => (
           <CatchCard key={c.id} c={c} spot={spots.find((s) => s.id === c.spotId)} />
         ))}
       </ul>
+      <p className="footer-link">
+        <a href="#/backup">Backup &amp; restore</a>
+      </p>
     </>
+  );
+}
+
+const NUDGE_AFTER_DAYS = 30;
+
+/** Gentle reminder when there's never been a backup, or the last is over a month old. */
+function BackupNudge() {
+  const [last] = useStored<number | null>(KEYS.lastBackupAt, null);
+  const days = last ? Math.floor((Date.now() - last) / 86_400_000) : null;
+  if (days != null && days < NUDGE_AFTER_DAYS) return null;
+  return (
+    <a className="banner banner-link" href="#/backup">
+      <span>
+        {days == null ? 'Your catches are only on this phone.' : `Last backup was ${days} days ago.`} <strong>Back up now</strong>
+      </span>
+      <span aria-hidden>→</span>
+    </a>
   );
 }
 

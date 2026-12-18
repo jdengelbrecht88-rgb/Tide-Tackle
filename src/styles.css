@@ -266,3 +266,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .banner-offline { border-left-color: var(--fair); }
 .banner-actions { display: flex; gap: 0.5rem; }
 .share-icon { vertical-align: -3px; margin: 0 2px; }
+
+/* Backup & restore */
+.success { color: #9be7b8; background: #12301f; padding: 0.75rem 1rem; border-radius: 10px; }
+.backup-counts { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: 1.05rem; margin: 0.3rem 0 0.4rem; }
+.backup-counts strong { font-size: 1.4rem; }
+.restore-plan { margin-top: 0.9rem; border-top: 1px solid var(--border); padding-top: 0.7rem; }
+ul.plain { list-style: none; padding: 0; margin: 0.4rem 0 0.6rem; display: grid; gap: 0.25rem; }
+.footer-link { text-align: center; margin: 1.5rem 0 0.5rem; }
+.footer-link a { display: inline-block; padding: 0.7rem 0.5rem; }
+.banner-link { color: var(--text); text-decoration: none; }

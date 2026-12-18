@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { CatchEntry, Spot } from '../types';
-import { SEED_SPOTS } from '../seed';
 
-/** Local-storage keys. Bump the version suffix if the data shape changes incompatibly. */
+/**
+ * Small settings and caches kept in localStorage. Spots, catches and photos
+ * live in IndexedDB instead (see src/lib/records.ts and src/lib/db.ts).
+ */
 export const KEYS = {
-  spots: 'tt.spots.v1',
-  catches: 'tt.catches.v1',
+  lastBackupAt: 'tt.lastBackupAt.v1',
   forecastCache: (spotId: string) => `tt.forecast.v1.${spotId}`,
   installDismissed: 'tt.installDismissed.v1',
 } as const;
@@ -24,7 +24,7 @@ export function save<T>(key: string, value: T): void {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (e) {
     console.warn('Could not save to localStorage', e);
-    alert('Storage is full — could not save. Try deleting old forecasts or catches.');
+    // Forecast caches are re-fetchable; failing to save one isn't fatal.
   }
   window.dispatchEvent(new CustomEvent('tt-storage', { detail: key }));
 }
@@ -60,14 +60,3 @@ export function useStored<T>(key: string, fallback: T): [T, (next: T | ((prev: T
   return [value, update];
 }
 
-export const useSpots = () => useStored<Spot[]>(KEYS.spots, SEED_SPOTS);
-export const useCatches = () => useStored<CatchEntry[]>(KEYS.catches, []);
-
-export function uid(): string {
-  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-}
-
-/** Seed spots on first run so they're persisted (and editable/deletable). */
-export function ensureSeeded(): void {
-  if (localStorage.getItem(KEYS.spots) == null) save(KEYS.spots, SEED_SPOTS);
-}

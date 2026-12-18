@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { KEYS, useSpots, uid } from '../lib/storage';
+import { KEYS } from '../lib/storage';
+import { deleteSpot, saveSpot, useSpots, uid } from '../lib/records';
 import { go, hashParams } from '../router';
 import { suggestPlace } from '../api/geocode';
 import type { Spot, SpotType } from '../types';
 import { BackLink, Field } from '../components/ui';
 
 export default function SpotForm({ spotId }: { spotId?: string }) {
-  const [spots, setSpots] = useSpots();
+  const spots = useSpots();
   const existing = spots.find((s) => s.id === spotId);
   const [name, setName] = useState(existing?.name ?? '');
   const [lat, setLat] = useState(existing ? String(existing.lat) : '');
@@ -90,14 +91,14 @@ export default function SpotForm({ spotId }: { spotId?: string }) {
       targetSpecies: species.split(',').map((s) => s.trim()).filter(Boolean),
       notes: notes.trim(),
     };
-    setSpots((prev) => (existing ? prev.map((s) => (s.id === spot.id ? spot : s)) : [...prev, spot]));
+    void saveSpot(spot);
     if (existing) localStorage.removeItem(KEYS.forecastCache(spot.id)); // coords may have changed
     go(`/spots/${spot.id}`);
   };
 
   const remove = () => {
     if (!existing || !confirm(`Delete "${existing.name}"? Catches logged here are kept.`)) return;
-    setSpots((prev) => prev.filter((s) => s.id !== existing.id));
+    void deleteSpot(existing.id);
     localStorage.removeItem(KEYS.forecastCache(existing.id));
     go('/spots');
   };

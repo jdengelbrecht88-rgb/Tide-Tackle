@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useCatches } from '../lib/storage';
+import { useCatches } from '../lib/records';
 import { formatTime } from '../lib/time';
 
 /** Wind bands used by the stats view (km/h). */
@@ -16,7 +16,7 @@ interface Bar {
 }
 
 export default function StatsPage() {
-  const [catches] = useCatches();
+  const catches = useCatches();
 
   const bySpecies = new Map<string, number>();
   const byHour = Array.from({ length: 24 }, () => 0);

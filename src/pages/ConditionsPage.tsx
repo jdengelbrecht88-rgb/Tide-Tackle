@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSpots } from '../lib/storage';
+import { useSpots } from '../lib/records';
 import { getForecast } from '../api/openMeteo';
 import { scoreAll, topWindows, type HourScore } from '../lib/biteScore';
 import { moonPhase } from '../lib/moon';
@@ -10,7 +10,7 @@ import TideChart from '../components/TideChart';
 import { tideDirection } from '../lib/tides';
 
 export default function ConditionsPage({ spotId }: { spotId: string }) {
-  const [spots] = useSpots();
+  const spots = useSpots();
   const spot = spots.find((s) => s.id === spotId);
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [stale, setStale] = useState(false);

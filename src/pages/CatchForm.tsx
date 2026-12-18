@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useCatches, useSpots, uid } from '../lib/storage';
+import { deleteCatch, saveCatch, useCatches, useSpots, uid } from '../lib/records';
 import { getConditionsAt } from '../api/openMeteo';
 import { deletePhoto, downscale, putPhoto } from '../lib/photos';
 import { go, hashParams } from '../router';
@@ -10,8 +10,8 @@ import { TRACKED_SPECIES } from '../config/species';
 import { usePhotoUrl } from '../components/usePhotoUrl';
 
 export default function CatchForm({ catchId }: { catchId?: string }) {
-  const [spots] = useSpots();
-  const [catches, setCatches] = useCatches();
+  const spots = useSpots();
+  const catches = useCatches();
   const existing = catches.find((c) => c.id === catchId);
   const presetSpot = hashParams().get('spot');
 
@@ -113,14 +113,14 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
       conditions,
       conditionsNote,
     };
-    setCatches((prev) => (existing ? prev.map((c) => (c.id === entry.id ? entry : c)) : [entry, ...prev]));
+    await saveCatch(entry);
     go('/log');
   };
 
   const remove = async () => {
     if (!existing || !confirm('Delete this catch?')) return;
     if (existing.photoId) await deletePhoto(existing.photoId).catch(() => undefined);
-    setCatches((prev) => prev.filter((c) => c.id !== existing.id));
+    await deleteCatch(existing.id);
     go('/log');
   };
 

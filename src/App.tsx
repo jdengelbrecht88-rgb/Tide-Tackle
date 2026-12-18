@@ -8,6 +8,7 @@ import StatsPage from './pages/StatsPage';
 import TrackerPage from './pages/TrackerPage';
 import RulesPage from './pages/RulesPage';
 import AppBanners from './components/AppBanners';
+import BackupPage from './pages/BackupPage';
 
 const NAV = [
   { path: 'spots', label: 'Spots', icon: '📍' },
@@ -42,6 +43,9 @@ export default function App() {
       break;
     case 'rules':
       page = <RulesPage />;
+      break;
+    case 'backup':
+      page = <BackupPage />;
       break;
     default:
       page = <SpotsPage />;

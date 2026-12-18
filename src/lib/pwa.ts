@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 
 type Listener = () => void;
 let waiting: ServiceWorker | null = null;
+/** Set when the user taps Update; only then do we reload on the worker switch. */
+let updateRequested = false;
 const updateListeners = new Set<Listener>();
 
 export function registerServiceWorker() {
@@ -28,9 +30,11 @@ export function registerServiceWorker() {
       });
       // Check for a new version whenever the app comes back to the foreground.
       document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update());
+      // The first install also fires controllerchange (clients.claim); don't
+      // reload then, or the user loses whatever they were doing.
       let reloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!reloaded) {
+        if (updateRequested && !reloaded) {
           reloaded = true;
           location.reload();
         }
@@ -50,7 +54,13 @@ export function useUpdateReady(): [boolean, () => void] {
     updateListeners.add(l);
     return () => void updateListeners.delete(l);
   }, []);
-  return [ready, () => waiting?.postMessage('SKIP_WAITING')];
+  return [
+    ready,
+    () => {
+      updateRequested = true;
+      waiting?.postMessage('SKIP_WAITING');
+    },
+  ];
 }
 
 export function useOnline(): boolean {
