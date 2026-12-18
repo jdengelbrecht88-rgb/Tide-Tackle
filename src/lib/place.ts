@@ -38,3 +38,12 @@ export function currentPosition(): Promise<{ lat: number; lon: number }> {
     );
   });
 }
+
+/** Opens the phone's maps app at a place: Apple Maps on iPhone, Google Maps elsewhere. */
+export function mapsUrl(p: { name: string; lat: number; lon: number }): string {
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
+  return ios
+    ? `https://maps.apple.com/?ll=${p.lat},${p.lon}&q=${encodeURIComponent(p.name)}`
+    : `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
+}

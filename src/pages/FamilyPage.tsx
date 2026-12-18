@@ -6,6 +6,7 @@ import {
 } from '../lib/feed';
 import { saveSpot, uid, useCatches, useSpots } from '../lib/records';
 import { isIOS } from '../lib/cloud';
+import { mapsUrl } from '../lib/place';
 import { SpotIcon } from '../components/Icon';
 import type { Spot } from '../types';
 import { formatDate } from '../lib/time';
@@ -373,12 +374,6 @@ function nearby(a: { lat: number; lon: number }, b: { lat: number; lon: number }
   const dLat = (a.lat - b.lat) * 111_000;
   const dLon = (a.lon - b.lon) * 111_000 * Math.cos((a.lat * Math.PI) / 180);
   return Math.hypot(dLat, dLon) < 100;
-}
-
-function mapsUrl(s: { name: string; lat: number; lon: number }): string {
-  return isIOS()
-    ? `https://maps.apple.com/?ll=${s.lat},${s.lon}&q=${encodeURIComponent(s.name)}`
-    : `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
 }
 
 function SpotRow({ spot, species, by }: { spot: NonNullable<FeedPost['spot']>; species: string; by: string | null }) {

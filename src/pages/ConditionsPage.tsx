@@ -7,6 +7,7 @@ import { compass, formatDate, formatTime, localToMs, nowMelbourne, todayMelbourn
 import type { Forecast, HourConditions } from '../types';
 import { BackLink, ScoreBadge } from '../components/ui';
 import { SpotIcon } from '../components/Icon';
+import { mapsUrl } from '../lib/place';
 import TideChart from '../components/TideChart';
 import { tideDirection } from '../lib/tides';
 
@@ -115,6 +116,7 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
 
           <div className="toolbar">
             <a className="btn primary" href={`#/log/new?spot=${spot.id}`}>+ Log a catch here</a>
+            <a className="btn" href={mapsUrl(spot)} target="_blank" rel="noreferrer">🗺️ Open in Maps</a>
           </div>
           <p className="muted small updated-line">
             Updated {new Date(forecast.fetchedAt).toLocaleString('en-AU', { hour: 'numeric', minute: '2-digit', weekday: 'short' })}
