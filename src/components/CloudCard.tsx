@@ -1,5 +1,25 @@
 import { useState, type FormEvent } from 'react';
-import { requestCode, signOut, syncNow, useCloud, verifyCode } from '../lib/cloud';
+import { isIOS, requestCode, signOut, syncNow, useCloud, verifyCode } from '../lib/cloud';
+
+// Remember a pending sign-in, because iOS often closes the app while you read your email.
+const PENDING = 'tt.cloud.pendingEmail';
+const PENDING_MAX_MS = 15 * 60 * 1000;
+function loadPending(): string {
+  try {
+    const p = JSON.parse(localStorage.getItem(PENDING) ?? 'null') as { email: string; at: number } | null;
+    return p && Date.now() - p.at < PENDING_MAX_MS ? p.email : '';
+  } catch {
+    return '';
+  }
+}
+function savePending(email: string | null) {
+  try {
+    if (email) localStorage.setItem(PENDING, JSON.stringify({ email, at: Date.now() }));
+    else localStorage.removeItem(PENDING);
+  } catch {
+    /* private mode: just don't remember */
+  }
+}
 
 function ago(ms: number): string {
   const s = Math.round((Date.now() - ms) / 1000);
@@ -12,9 +32,10 @@ function ago(ms: number): string {
 /** Sign in with an emailed code, and see sync status. Hidden when cloud isn't configured. */
 export default function CloudCard() {
   const cloud = useCloud();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(loadPending);
   const [code, setCode] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [step, setStep] = useState<'email' | 'code'>(() => (loadPending() ? 'code' : 'email'));
+  const ios = isIOS();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -27,6 +48,7 @@ export default function CloudCard() {
     setError('');
     try {
       await requestCode(email);
+      savePending(email.trim());
       setStep('code');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -41,6 +63,7 @@ export default function CloudCard() {
     setError('');
     try {
       await verifyCode(email, code);
+      savePending(null);
       setCode('');
       setStep('email');
     } catch (err) {
@@ -60,6 +83,7 @@ export default function CloudCard() {
   }
 
   if (cloud.userId) {
+    if (loadPending()) savePending(null);
     const syncing = cloud.status === 'syncing';
     return (
       <section className="card cloud-card">
@@ -96,16 +120,22 @@ export default function CloudCard() {
             <span className="field-label">Email</span>
             <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </label>
-          <button className="btn primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'Sending…' : ios ? 'Email me a sign-in code' : 'Email me a sign-in link'}</button>
         </form>
       ) : (
         <form className="form" onSubmit={verify}>
           <p className="small">
             We emailed <strong>{email}</strong>. It can take a minute; check junk mail too.
           </p>
-          <p className="small">
-            <strong>Tap the link in the email on this phone</strong> and you'll come back here signed in. If the email shows a code instead, type it below.
-          </p>
+          {ios ? (
+            <p className="small">
+              <strong>Type the 6-digit code from the email below.</strong> Don’t tap the link: on iPhone it opens Safari instead of this app.
+            </p>
+          ) : (
+            <p className="small">
+              <strong>Tap the link in the email on this phone</strong> and you'll come back here signed in, or type the 6-digit code from the email below.
+            </p>
+          )}
           <label className="field">
             <span className="field-label">Code</span>
             <input
@@ -120,7 +150,7 @@ export default function CloudCard() {
           </label>
           <div className="toolbar">
             <button className="btn primary" disabled={busy || code.length < 6}>{busy ? 'Checking…' : 'Sign in'}</button>
-            <button type="button" className="btn" onClick={() => { setStep('email'); setCode(''); setError(''); }}>Use a different email</button>
+            <button type="button" className="btn" onClick={() => { savePending(null); setStep('email'); setCode(''); setError(''); }}>Use a different email</button>
           </div>
         </form>
       )}

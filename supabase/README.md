@@ -10,15 +10,19 @@ About 10 minutes in the Supabase dashboard (<https://supabase.com/dashboard>). M
    - Make sure **Email** is enabled.
    - Turn **off** "Allow new users to sign up".
 
-3. **Optional: add a code to the email.** By default the sign-in email has a link. Tap it on the same phone and you come back to the app signed in. That works on Android, where the installed app shares Chrome's storage. On iPhone the link opens Safari, which keeps separate storage from the home-screen app, so iPhone users need the 6-digit code typed into the app instead.
+3. **Add a code to the email (needed for iPhones).** By default the sign-in email only has a link. Tapping it on Android brings you back to the app signed in, because the installed app shares Chrome's storage. On iPhone the link opens Safari, which keeps separate storage from the home-screen app, so iPhone users need the 6-digit code typed into the app instead.
 
-   Supabase's free plan only allows editing email templates once you use your own mail server (**Authentication → Emails → SMTP Settings**, for example a Gmail address with an app password). That also lifts the built-in sender's limit of a few emails an hour. Then edit **Authentication → Emails → Templates → Magic Link** to include the code, for example:
+   The free plan only allows editing email templates once you send through your own mail server. A Gmail account works:
 
-   ```html
-   <h2>Your Tide & Tackle sign-in code</h2>
-   <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
-   <p>Or tap to sign in on this phone: <a href="{{ .ConfirmationURL }}">Sign in</a></p>
-   ```
+   1. In the Google account, turn on **2-Step Verification**, then open <https://myaccount.google.com/apppasswords>, create an app password named "Tide & Tackle", and copy the 16 letters.
+   2. In Supabase go to **Authentication → Emails → SMTP Settings**, turn on **Enable custom SMTP** and enter:
+      - Sender email: the Gmail address; Sender name: `Tide & Tackle`
+      - Host: `smtp.gmail.com`; Port: `465`
+      - Username: the Gmail address; Password: the app password
+   3. Edit **Authentication → Emails → Templates → Magic Link** to use the subject and body in [`email-templates/magic-link.html`](email-templates/magic-link.html).
+   4. Under **Authentication → Rate Limits**, raise **emails sent per hour** to about 30. Gmail allows about 500 a day.
+
+   The app shows iPhones the code box first and remembers the pending sign-in, even if iOS closes the app while you read your email.
 
 4. **Add your family.** Go to **Authentication → Users → Add user → Create new user**. Enter each person's email, tick **Auto Confirm User**, and give any password (it isn't used). People sign in by entering their email in the app and tapping the link (or typing the code) they're sent.
 
@@ -30,7 +34,7 @@ About 10 minutes in the Supabase dashboard (<https://supabase.com/dashboard>). M
 
 ## Notes
 
-- **Email limits:** Supabase's built-in email sender only allows a few emails an hour. That's fine for a family. If codes stop arriving, wait a little, or set up your own SMTP under **Authentication → Emails → SMTP Settings**.
+- **Email limits:** Supabase's built-in email sender only allows about 2 emails an hour. With your own SMTP (step 3) the limit is whatever you set under **Authentication → Rate Limits**.
 - **What's stored:**
   - Each person's spots and catches, as JSON rows in `spots` and `catches`.
   - Their photos, in the private `photos` bucket under a folder named after their user id.

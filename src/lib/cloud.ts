@@ -142,10 +142,18 @@ function friendly(e: unknown): string {
   if (/expired|invalid/i.test(msg) && /token|otp|code/i.test(msg)) return 'That code is wrong or has expired. Ask for a new one.';
   if (/rate limit|too many/i.test(msg)) return 'Too many code emails just now. Wait a few minutes and try again.';
   if (/code verifier|flow state|pkce/i.test(msg))
-    return 'Open the sign-in link on the same phone you asked from (and in Chrome or Safari, not another app’s browser), or ask for a new one.';
+    return isIOS()
+      ? 'On iPhone the link opens outside the app. Go back to the Tide & Tackle app and type the 6-digit code from the email instead.'
+      : 'Open the sign-in link on the same phone you asked from (and in Chrome or Safari, not another app’s browser), or type the 6-digit code from the email in the app.';
   if (/expired|invalid/i.test(msg) && /link|email/i.test(msg)) return 'That sign-in link has expired or was already used. Ask for a new one.';
   if (/failed to fetch|network/i.test(msg)) return 'No connection to the cloud right now. It will try again when you have signal.';
   return msg;
+}
+
+/** iPhones and iPads (iPadOS reports itself as a Mac with touch). Installed web apps there can't take email links. */
+export function isIOS(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
 
 export async function requestCode(email: string): Promise<void> {
