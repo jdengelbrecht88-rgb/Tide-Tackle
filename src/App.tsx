@@ -14,6 +14,7 @@ import { useFeed } from './lib/feed';
 import WeekPage from './pages/WeekPage';
 import FishAdminPage from './pages/FishAdminPage';
 import { Icon, type IconName } from './components/Icon';
+import ErrorBoundary from './components/ErrorBoundary';
 
 const NAV: Array<{ path: string; label: string; icon: IconName }> = [
   { path: 'spots', label: 'Spots', icon: 'pin' },
@@ -67,7 +68,8 @@ export default function App() {
     <div className="app">
       <main className="content">
         <AppBanners showInstall={section === 'spots' && !a} />
-        {page}
+        {/* Keyed by route, so moving to another tab clears an error on this one. */}
+        <ErrorBoundary key={route.join('/')}>{page}</ErrorBoundary>
       </main>
       <nav className="bottom-nav" aria-label="Main">
         {NAV.map((n) => (

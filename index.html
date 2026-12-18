@@ -12,9 +12,53 @@
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>Tide &amp; Tackle</title>
+    <style>
+      body { margin: 0; background: #0b1620; color: #e6eef5; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+      .boot { min-height: 100vh; display: grid; place-content: center; gap: 1rem; padding: 1.5rem; text-align: center; }
+      .boot-help { display: grid; gap: 0.6rem; max-width: 22rem; }
+      .boot-help[hidden] { display: none; }
+      .boot-help button { min-height: 48px; border-radius: 12px; border: 1px solid #25394a; background: #1a2d3d; color: #e6eef5; font: inherit; font-weight: 600; }
+      .boot-note { color: #9fb3c3; font-size: 0.85rem; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" id="boot">
+        <p class="boot-msg" id="boot-msg">Loading Tide &amp; Tackle…</p>
+        <div class="boot-help" id="boot-help" hidden>
+          <p id="boot-why">This is taking longer than it should.</p>
+          <button type="button" id="boot-reload">Reload</button>
+          <button type="button" id="boot-repair">Repair app</button>
+          <p class="boot-note">Repair clears the app's saved files and fetches them again. Your spots and catches stay on the phone.</p>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Shown only if the app hasn't started: a hang or an error before the first screen.
+      (function () {
+        var help = function (why) {
+          var el = document.getElementById('boot-help');
+          if (!el) return;
+          if (why) document.getElementById('boot-why').textContent = why;
+          el.hidden = false;
+        };
+        window.__ttBootHelp = help;
+        setTimeout(function () { help(); }, 6000);
+        window.addEventListener('error', function (e) { help('Something went wrong starting the app: ' + (e.message || 'unknown error')); });
+        window.addEventListener('unhandledrejection', function (e) { help('Something went wrong starting the app: ' + ((e.reason && e.reason.message) || e.reason || 'unknown error')); });
+        document.addEventListener('click', function (e) {
+          var id = e.target && e.target.id;
+          if (id === 'boot-reload') location.reload();
+          if (id === 'boot-repair') window.__ttRepair();
+        });
+        window.__ttRepair = function () {
+          var jobs = [];
+          if ('serviceWorker' in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

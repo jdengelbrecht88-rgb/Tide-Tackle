@@ -481,3 +481,8 @@ ul.plain { list-style: none; padding: 0; margin: 0.4rem 0 0.6rem; display: grid;
 .preview-photo { aspect-ratio: 16 / 9; display: grid; place-items: center; font-size: 3rem; background: linear-gradient(135deg, #1d3a55, #1c4136); border-radius: 12px; margin-bottom: 0.6rem; }
 .preview-tag { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 1; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.75rem; font-weight: 700; color: var(--text-2); }
 .best-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+
+/* Crash screen */
+.crash { max-width: 32rem; margin: 2rem auto; display: grid; gap: 0.8rem; }
+.crash-details { white-space: pre-wrap; word-break: break-word; font-size: 0.75rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem; max-height: 12rem; overflow: auto; }
+.crash-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
