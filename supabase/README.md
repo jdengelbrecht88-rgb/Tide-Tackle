@@ -38,6 +38,11 @@ About 10 minutes in the Supabase dashboard (<https://supabase.com/dashboard>). M
    3. Create an API key at <https://platform.claude.com> (**API keys**), and set a monthly spend limit there too (**Limits**) as a second safety net.
    4. In Supabase go to **Edge Functions → Secrets**, add a secret named `ANTHROPIC_API_KEY` and paste the key there. Never put it in the app's code.
 
+7. **Notifications and the fish ID admin page (optional).**
+   1. Run [`004_notifications_admin.sql`](004_notifications_admin.sql) in the SQL editor.
+   2. Deploy the function in `functions/push` (for example `supabase functions deploy push`). It creates its own push key pair on first use and keeps it in `push_keys`, which only the function can read; there's no secret to add.
+   3. The admin page shows to anyone in the `admins` table (see step 1).
+
 ## Notes
 
 - **Email limits:** Supabase's built-in email sender only allows about 2 emails an hour. With your own SMTP (step 3) the limit is whatever you set under **Authentication → Rate Limits**.

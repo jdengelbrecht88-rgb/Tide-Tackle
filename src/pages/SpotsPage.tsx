@@ -2,6 +2,7 @@ import { useSpots } from '../lib/records';
 import { SPOT_ICON } from '../components/ui';
 import SpotsMap from '../components/SpotsMap';
 import { hashParams } from '../router';
+import { WeekCard } from './WeekPage';
 
 export default function SpotsPage() {
   const spots = useSpots();
@@ -22,6 +23,7 @@ export default function SpotsPage() {
       ) : (
         <>
           {spots.length === 0 && <p className="muted">No spots yet. Add your first one.</p>}
+          <WeekCard />
           <ul className="list">
             {spots.map((s) => (
               <li key={s.id} className="card spot-card">

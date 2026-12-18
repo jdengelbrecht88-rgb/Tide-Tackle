@@ -1,6 +1,25 @@
 import { useState } from 'react';
 import { useCatches } from '../lib/records';
 import { formatTime } from '../lib/time';
+import StatsRecords from './StatsRecords';
+import StatsInsights from './StatsInsights';
+
+export type StatsView = 'overview' | 'records' | 'insights';
+
+export function StatsNav({ view }: { view: StatsView }) {
+  const tabs: Array<[StatsView, string, string]> = [
+    ['overview', '#/stats', 'Overview'],
+    ['records', '#/stats/records', '🏅 Records'],
+    ['insights', '#/stats/insights', '💡 What works'],
+  ];
+  return (
+    <nav className="seg seg-3" aria-label="Stats view">
+      {tabs.map(([v, href, label]) => (
+        <a key={v} href={href} className={view === v ? 'on' : ''} aria-current={view === v ? 'page' : undefined}>{label}</a>
+      ))}
+    </nav>
+  );
+}
 
 /** Wind bands used by the stats view (km/h). */
 const WIND_BANDS = [
@@ -15,8 +34,14 @@ interface Bar {
   value: number;
 }
 
-export default function StatsPage() {
+export default function StatsPage({ view = 'overview' }: { view?: StatsView }) {
   const catches = useCatches();
+  if (view === 'records') return <StatsRecords />;
+  if (view === 'insights') return <StatsInsights />;
+  return <StatsOverview catches={catches} />;
+}
+
+function StatsOverview({ catches }: { catches: ReturnType<typeof useCatches> }) {
 
   const bySpecies = new Map<string, number>();
   const byHour = Array.from({ length: 24 }, () => 0);
@@ -40,6 +65,7 @@ export default function StatsPage() {
   return (
     <div className="viz-root">
       <h1>Stats</h1>
+      <StatsNav view="overview" />
       {catches.length === 0 ? (
         <p className="muted">Log some catches and your patterns will show up here.</p>
       ) : (

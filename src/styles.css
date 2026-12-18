@@ -331,3 +331,66 @@ ul.plain { list-style: none; padding: 0; margin: 0.4rem 0 0.6rem; display: grid;
 .conf-high { color: #7ee2a8; border-color: #2f6b4a; }
 .conf-medium { color: #ffd479; border-color: #6b5a2a; }
 .conf-low { color: #ff9f8a; border-color: #6b3a2d; }
+
+/* Notifications */
+.notify-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; margin: 0 0 0.5rem; }
+.notify-actions { display: flex; gap: 1rem; }
+.notify-msg { flex-basis: 100%; }
+.notify-card h2 { margin-bottom: 0.25rem; }
+.cond-chips { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.seg-3 { grid-template-columns: repeat(3, 1fr); margin-bottom: 0.9rem; }
+.seg-3 a { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 10px; color: var(--text-2); font-weight: 700; text-decoration: none; text-align: center; font-size: 0.92rem; }
+.seg-3 a.on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* Records and insights */
+.year-select { width: auto; min-height: 40px; }
+.year-tiles { margin: 0.5rem 0; }
+.year-tiles .tile { padding: 0.5rem 0; }
+.year-facts { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.35rem; }
+.month-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 90px; align-items: end; margin-top: 0.75rem; }
+.month-bar { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }
+.month-fill { display: block; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; margin-bottom: 1.1rem; }
+.month-label { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 0.7rem; color: var(--text-2); }
+.pb-table td a, .year-facts a { color: var(--accent); }
+.pb-table thead th { font-size: 0.8rem; color: var(--text-2); text-align: right; }
+.pb-table thead th:first-child { text-align: left; }
+.firsts { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.firsts li a { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0; border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; }
+.firsts li:last-child a { border-bottom: 0; }
+.insight h2 { margin-bottom: 0.3rem; }
+.insight-line { font-size: 1.05rem; font-weight: 600; margin: 0.25rem 0 0.5rem; }
+.insight details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.factor { margin-top: 0.75rem; }
+.factor-title { font-weight: 700; }
+.hbar-fill.standout { background: var(--good, #3ecf8e); }
+
+/* Best times this week */
+.week-card { margin-bottom: 0.9rem; }
+.week-headline { font-size: 1.1rem; font-weight: 800; margin: 0.2rem 0; }
+.week-top .btn { margin-top: 0.6rem; }
+.week-day h2 { margin-bottom: 0.4rem; }
+.week-spots { list-style: none; padding: 0; margin: 0; }
+.week-spots > li { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.week-spots > li:last-child { border-bottom: 0; }
+.week-spots a { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: inherit; text-decoration: none; }
+.week-spot { font-weight: 600; }
+.week-when { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; white-space: nowrap; }
+.week-when .score-badge { min-width: 52px; padding: 0.2rem 0.4rem; }
+.week-when .score-badge strong { font-size: 1rem; }
+.week-spots li.unsafe .week-spot { opacity: 0.75; }
+.best-pill { background: var(--good); color: #06131c; border-color: transparent; }
+.warn { margin-top: 0.3rem; }
+.warn-tough { color: #f5c451; }
+.warn-unsafe { color: #ff7b72; font-weight: 700; }
+
+/* Fish ID admin */
+.spend-bar { height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: 0.5rem 0; }
+.spend-bar span { display: block; height: 100%; background: var(--accent); }
+.spend-bar.near span { background: #ff7b72; }
+.admin-table thead th { font-size: 0.8rem; color: var(--text-2); text-align: right; }
+.admin-table thead th:first-child { text-align: left; }
+.admin-email { font-weight: 400; word-break: break-all; }
+.at-limit { color: #ff7b72; }
+.recent-ids { list-style: none; padding: 0; margin: 0; }
+.recent-ids li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.recent-ids li:last-child { border-bottom: 0; }

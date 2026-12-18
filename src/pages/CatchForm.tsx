@@ -2,14 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { deleteCatch, saveCatch, saveSpot, useCatches, useSpots, uid } from '../lib/records';
 import { currentPosition, placeAsSpot } from '../lib/place';
 import { suggestPlace } from '../api/geocode';
-import { getConditionsAt } from '../api/openMeteo';
+import { getCatchConditions } from '../api/openMeteo';
+import ConditionsSummary from '../components/ConditionsSummary';
+import { buildContext } from '../lib/catchContext';
 import { deletePhoto, downscale, putPhoto } from '../lib/photos';
 import { go, hashParams } from '../router';
 import { nowMelbourne } from '../lib/time';
 import type { CatchEntry, CatchPlace, Spot } from '../types';
 import { BackLink, Field } from '../components/ui';
 import { useCloud } from '../lib/cloud';
-import { unshareCatch, useFeed } from '../lib/feed';
+import { unshareCatch, updateSharedPost, useFeed } from '../lib/feed';
 import { TRACKED_SPECIES } from '../config/species';
 import { usePhotoUrl } from '../components/usePhotoUrl';
 import FishIdPanel from '../components/FishIdPanel';
@@ -120,17 +122,22 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
 
     // Auto-attach the conditions for that hour. Re-fetch if time or spot changed.
     let conditions = existing?.conditions ?? null;
+    let context = existing?.context ?? null;
     let conditionsNote: string | undefined = existing?.conditionsNote;
     const samePlace = place
       ? existing?.place?.lat === place.lat && existing?.place?.lon === place.lon
       : !existing?.place && existing?.spotId === spotId;
     const changed = !existing || existing.dateTime.slice(0, 13) !== dateTime.slice(0, 13) || !samePlace;
-    if (changed || !conditions) {
+    if (changed || !conditions || !context) {
       try {
-        conditions = await getConditionsAt(place ? placeAsSpot(place, existing?.id ?? 'new') : spot!, dateTime);
+        const got = await getCatchConditions(place ? placeAsSpot(place, existing?.id ?? 'new') : spot!, dateTime);
+        conditions = got.conditions;
+        context = got.context;
         conditionsNote = conditions ? undefined : 'No forecast available for that time.';
       } catch (err) {
-        conditions = null;
+        if (changed) conditions = null;
+        // Offline: moon and a rough time of day still work; the rest is filled in next time you save.
+        if (changed || !context) context = buildContext(dateTime, [], null);
         conditionsNote = `Conditions not attached (${err instanceof Error ? err.message : 'offline'}).`;
       }
     }
@@ -148,8 +155,11 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
       photoId,
       conditions,
       conditionsNote,
+      context,
     };
     await saveCatch(entry);
+    // Already in the family feed? Update the post to match (in the background).
+    if (existing) void updateSharedPost(entry, spots, !!photo || removePhoto);
     go('/log');
   };
 
@@ -260,7 +270,13 @@ export default function CatchForm({ catchId }: { catchId?: string }) {
           <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
 
-        <p className="muted small">Weather, wind, pressure and waves for that hour are attached automatically when you save.</p>
+        {existing?.conditions || existing?.context ? (
+          <div className="field">
+            <span className="field-label">Conditions when caught</span>
+            <ConditionsSummary c={existing} />
+          </div>
+        ) : null}
+        <p className="muted small">Tide, moon, wind, weather and water temperature for that hour are saved automatically.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary block" type="submit" disabled={saving}>
           {saving ? 'Saving…' : 'Save catch'}

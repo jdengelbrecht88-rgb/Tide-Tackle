@@ -23,6 +23,8 @@ export interface HourConditions {
   wavePeriodS: number | null;
   /** Sea level vs mean sea level (m), from Open-Meteo's model. Coastal spots only. */
   tideHeightM?: number | null;
+  /** Sea surface temperature (°C), from Open-Meteo's marine model. Coastal spots only. */
+  seaTempC?: number | null;
 }
 
 export interface DayAstro {
@@ -62,6 +64,22 @@ export interface CatchEntry {
   conditionsNote?: string;
   /** Where it was caught, when that isn't one of your spots ("Use my location"). Takes priority over spotId. */
   place?: CatchPlace | null;
+  /** Tide stage, moon and time of day when it was caught (saved from Dec 2026; older catches can be filled in from Stats). */
+  context?: CatchContext | null;
+}
+
+export type TideStage = 'rising' | 'falling' | 'high' | 'low';
+export type TimeOfDay = 'dawn' | 'morning' | 'afternoon' | 'dusk' | 'night';
+
+export interface CatchContext {
+  /** null when there's no tide data (rivers, or too long ago). */
+  tide: TideStage | null;
+  moon: string;
+  /** 0..1 */
+  moonIllumination: number;
+  timeOfDay: TimeOfDay;
+  sunrise: string | null;
+  sunset: string | null;
 }
 
 export interface CatchPlace {

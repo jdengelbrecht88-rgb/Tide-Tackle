@@ -1,7 +1,8 @@
-import type { DayAstro, Forecast, HourConditions, Spot } from '../types';
+import type { CatchContext, DayAstro, Forecast, HourConditions, Spot, TideEvent } from '../types';
 import { activeTideProvider } from '../adapters/tides';
 import { KEYS, load, save } from '../lib/storage';
 import { deriveTideEvents } from '../lib/tides';
+import { buildContext } from '../lib/catchContext';
 import { localToMs, todayMelbourne } from '../lib/time';
 
 const TZ = 'Australia/Melbourne';
@@ -13,7 +14,7 @@ const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 export const OPEN_METEO_TIDES = 'Open-Meteo (estimate)';
 
 const HOURLY_WEATHER = 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl';
-const HOURLY_MARINE = 'wave_height,wave_period,sea_level_height_msl';
+const HOURLY_MARINE = 'wave_height,wave_period,sea_level_height_msl,sea_surface_temperature';
 
 interface WeatherResponse {
   hourly: {
@@ -34,6 +35,7 @@ interface MarineResponse {
     wave_height: (number | null)[];
     wave_period: (number | null)[];
     sea_level_height_msl?: (number | null)[];
+    sea_surface_temperature?: (number | null)[];
   };
 }
 
@@ -72,6 +74,7 @@ function merge(w: WeatherResponse, m: MarineResponse | null): HourConditions[] {
       waveHeightM: mi != null && m ? m.hourly.wave_height[mi] : null,
       wavePeriodS: mi != null && m ? m.hourly.wave_period[mi] : null,
       tideHeightM: mi != null && m ? (m.hourly.sea_level_height_msl?.[mi] ?? null) : null,
+      seaTempC: mi != null && m ? (m.hourly.sea_surface_temperature?.[mi] ?? null) : null,
     };
   });
 }
@@ -146,25 +149,46 @@ export function getCachedForecast(spotId: string): Forecast | null {
   return load<Forecast | null>(KEYS.forecastCache(spotId), null);
 }
 
-/**
- * Conditions for one hour at a spot — used to auto-attach weather to a catch.
- * Uses the cached forecast when it covers the time; otherwise asks Open-Meteo
- * for that date (recent past/near future via the forecast API, older dates via
- * the historical archive).
- */
-export async function getConditionsAt(spot: Spot, dateTime: string): Promise<HourConditions | null> {
-  const hourKey = dateTime.slice(0, 13) + ':00';
-  const cached = getCachedForecast(spot.id)?.hours.find((h) => h.time === hourKey);
-  if (cached) return cached;
+const addDays = (date: string, n: number) => new Date(localToMs(date) + n * 86400000).toISOString().slice(0, 10);
 
+export interface CatchConditions {
+  conditions: HourConditions | null;
+  context: CatchContext;
+}
+
+/**
+ * Everything saved with a catch: the weather, waves and water temperature for
+ * that hour, plus tide stage, moon and time of day. Uses the cached forecast
+ * when it covers the time; otherwise asks Open-Meteo for that date (the
+ * forecast API for recent and near-future dates, the archive for older ones,
+ * which has no marine data, so no tide stage or water temperature).
+ */
+export async function getCatchConditions(spot: Spot, dateTime: string): Promise<CatchConditions> {
+  const hourKey = dateTime.slice(0, 13) + ':00';
   const date = dateTime.slice(0, 10);
+  const cachedForecast = getCachedForecast(spot.id);
+  const cached = cachedForecast?.hours.find((h) => h.time === hourKey);
+  if (cachedForecast && cached) {
+    const astro = cachedForecast.days.find((d) => d.date === date);
+    return { conditions: cached, context: buildContext(dateTime, cachedForecast.tides, astro) };
+  }
+
   const daysAgo = (localToMs(todayMelbourne()) - localToMs(date)) / 86400000;
-  if (daysAgo < -15) return null; // too far in the future to forecast
-  const params = { latitude: spot.lat, longitude: spot.lon, timezone: TZ, start_date: date, end_date: date };
-  const base = daysAgo > 85 ? ARCHIVE_URL : FORECAST_URL;
-  const weather = await getJson<WeatherResponse>(
-    `${base}?${qs({ ...params, hourly: HOURLY_WEATHER, wind_speed_unit: 'kmh' })}`,
-  );
-  const marine = daysAgo <= 85 ? await fetchMarine(spot, { start_date: date, end_date: date }) : null;
-  return merge(weather, marine).find((h) => h.time === hourKey) ?? null;
+  if (daysAgo < -15) return { conditions: null, context: buildContext(dateTime, [], null) }; // too far ahead
+  const archive = daysAgo > 85;
+  // A day either side, so tide turns just past midnight still count.
+  const range = { start_date: addDays(date, -1), end_date: addDays(date, archive ? 0 : 1) };
+  const base = archive ? ARCHIVE_URL : FORECAST_URL;
+  const params = { latitude: spot.lat, longitude: spot.lon, timezone: TZ, ...range };
+  const [weather, marine] = await Promise.all([
+    getJson<WeatherResponse>(`${base}?${qs({ ...params, hourly: HOURLY_WEATHER, daily: 'sunrise,sunset', wind_speed_unit: 'kmh' })}`),
+    archive ? Promise.resolve(null) : fetchMarine(spot, range),
+  ]);
+  const hours = merge(weather, marine);
+  const days: DayAstro[] = (weather.daily?.time ?? []).map((d, i) => ({ date: d, sunrise: weather.daily!.sunrise[i], sunset: weather.daily!.sunset[i] }));
+  const tides: TideEvent[] = deriveTideEvents(hours);
+  return {
+    conditions: hours.find((h) => h.time === hourKey) ?? null,
+    context: buildContext(dateTime, tides, days.find((d) => d.date === date)),
+  };
 }

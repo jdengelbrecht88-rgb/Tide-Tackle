@@ -12,6 +12,8 @@ import BackupPage from './pages/BackupPage';
 import FamilyPage from './pages/FamilyPage';
 import SharePage from './pages/SharePage';
 import { useFeed } from './lib/feed';
+import WeekPage from './pages/WeekPage';
+import FishAdminPage from './pages/FishAdminPage';
 
 const NAV = [
   { path: 'spots', label: 'Spots', icon: '📍' },
@@ -30,27 +32,30 @@ export default function App() {
   let page: JSX.Element;
   switch (section) {
     case 'spots':
-      if (a === 'new') page = <SpotForm />;
-      else if (a && b === 'edit') page = <SpotForm spotId={a} />;
+      if (a === 'new') page = <SpotForm key="new" />;
+      else if (a && b === 'edit') page = <SpotForm key={a} spotId={a} />;
       else if (a) page = <ConditionsPage spotId={a} />;
       else page = <SpotsPage />;
       break;
     case 'log':
-      if (a === 'new') page = <CatchForm />;
-      else if (a && b === 'edit') page = <CatchForm catchId={a} />;
+      if (a === 'new') page = <CatchForm key="new" />;
+      else if (a && b === 'edit') page = <CatchForm key={a} catchId={a} />;
       else page = <CatchLogPage />;
       break;
     case 'family':
-      page = a === 'share' && b ? <SharePage catchId={b} /> : <FamilyPage />;
+      page = a === 'share' && b ? <SharePage catchId={b} /> : a === 'admin' ? <FishAdminPage /> : <FamilyPage />;
       break;
     case 'stats':
-      page = <StatsPage />;
+      page = <StatsPage view={a === 'records' ? 'records' : a === 'insights' ? 'insights' : 'overview'} />;
       break;
     case 'tracker':
       page = <TrackerPage />;
       break;
     case 'rules':
       page = <RulesPage />;
+      break;
+    case 'week':
+      page = <WeekPage />;
       break;
     case 'backup':
       page = <BackupPage />;
@@ -67,7 +72,7 @@ export default function App() {
       </main>
       <nav className="bottom-nav" aria-label="Main">
         {NAV.map((n) => (
-          <a key={n.path} href={`#/${n.path}`} className={section === n.path ? 'active' : ''} aria-current={section === n.path ? 'page' : undefined}>
+          <a key={n.path} href={`#/${n.path}`} className={section === n.path || (n.path === 'spots' && section === 'week') ? 'active' : ''} aria-current={section === n.path ? 'page' : undefined}>
             <span className="nav-icon" aria-hidden>
               {n.icon}
               {n.path === 'family' && unseen && <span className="nav-dot" />}

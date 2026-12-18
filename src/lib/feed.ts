@@ -14,8 +14,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { friendly, getClient, getCloud, subscribeCloud } from './cloud';
 import { getPhoto } from './photos';
-import type { CatchEntry, CatchPlace, SpotType } from '../types';
+import type { CatchEntry, CatchPlace, Spot, SpotType } from '../types';
 import { roughArea } from '../config/regions';
+import { announcePost, refreshPush } from './push';
+import { allRecords } from './records';
+import { placeOf } from './place';
 
 export const REACTIONS = ['🎣', '👏', '😮', '😂'] as const;
 export type Reaction = (typeof REACTIONS)[number];
@@ -243,14 +246,19 @@ export function startFeed() {
     if (uid === state.userId) return;
     if (!uid) return set({ ...empty });
     set({ ...empty, ...loadCache(uid), userId: uid, loading: false, error: null });
-    void refreshFeed();
+    void refreshFeed().then(flushPendingUpdates);
+    void refreshPush();
   };
   subscribeCloud(onCloud);
   onCloud();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.userId && Date.now() - (state.loadedAt ?? 0) > 60_000) void refreshFeed();
   });
-  window.addEventListener('online', () => state.userId && void refreshFeed());
+  window.addEventListener('online', () => state.userId && void refreshFeed().then(flushPendingUpdates));
+  // A notification arrived while the app is open: show the new post straight away.
+  navigator.serviceWorker?.addEventListener('message', (e) => {
+    if (e.data === 'tt-feed-changed' && state.userId) void refreshFeed();
+  });
 }
 
 /* ---------- Your name ---------- */
@@ -280,6 +288,18 @@ export interface ShareOptions {
   includeSpot: boolean;
   caption: string;
   includeBait: boolean;
+  /** Keep the photo already in the post (the catch's photo hasn't changed). */
+  keepPhoto?: boolean;
+}
+
+/** What you last chose when sharing each catch, so edits keep the same choices. */
+const optsKey = (catchId: string) => `tt.shareOpts.${catchId}`;
+function savedOptions(catchId: string): Omit<ShareOptions, 'caption' | 'keepPhoto'> | null {
+  try {
+    return JSON.parse(localStorage.getItem(optsKey(catchId)) ?? 'null');
+  } catch {
+    return null;
+  }
 }
 
 /** Fetch your existing post for a catch, if any (it may be older than the loaded page). */
@@ -307,8 +327,10 @@ export async function shareCatch(c: CatchEntry, spot: CatchPlace | undefined, op
 
   // A new file name each time, so phones never show a stale cached photo.
   let photoPath: string | null = null;
-  const blob = c.photoId ? await getPhoto(c.photoId) : undefined;
-  if (blob) {
+  const reuse = opts.keepPhoto && !!c.photoId && !!existing?.photoPath;
+  const blob = c.photoId && !reuse ? await getPhoto(c.photoId) : undefined;
+  if (reuse) photoPath = existing!.photoPath;
+  else if (blob) {
     photoPath = `${uid}/${c.id}-${Date.now().toString(36)}.jpg`;
     const up = await client.storage.from('feed').upload(photoPath, blob, { contentType: 'image/jpeg', upsert: true });
     if (up.error) throw new Error(friendly(up.error));
@@ -332,13 +354,71 @@ export async function shareCatch(c: CatchEntry, spot: CatchPlace | undefined, op
     photo_path: photoPath,
     updated_at: new Date().toISOString(),
   };
-  const { error } = await client.from('posts').upsert(row, { onConflict: 'user_id,catch_id' });
+  const { data: saved, error } = await client.from('posts').upsert(row, { onConflict: 'user_id,catch_id' }).select('id').single();
   if (error) {
-    if (photoPath) void client.storage.from('feed').remove([photoPath]);
+    if (photoPath && !reuse) void client.storage.from('feed').remove([photoPath]);
     throw new Error(friendly(error));
   }
   if (existing?.photoPath && existing.photoPath !== photoPath) void client.storage.from('feed').remove([existing.photoPath]);
+  try {
+    localStorage.setItem(optsKey(c.id), JSON.stringify({ includeSpot: opts.includeSpot, includeBait: opts.includeBait }));
+  } catch {
+    /* fine */
+  }
+  if (!existing && saved) void announcePost((saved as { id: string }).id);
   await refreshFeed();
+}
+
+/* ---------- Keeping posts in step with your catches ---------- */
+
+const PENDING = 'tt.feed.pendingUpdates';
+const pending = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(PENDING) ?? '[]');
+  } catch {
+    return [];
+  }
+};
+const setPending = (ids: string[]) => localStorage.setItem(PENDING, JSON.stringify([...new Set(ids)]));
+
+/**
+ * You changed a catch that's in the feed: update its post with the same
+ * choices as before (spot shown or not, bait, caption). If there's no signal
+ * it's done later, when the app is next online.
+ */
+export async function updateSharedPost(c: CatchEntry, spots: Spot[], photoChanged: boolean): Promise<void> {
+  if (!state.mySharedCatchIds.includes(c.id)) return;
+  try {
+    if (!navigator.onLine) throw new Error('offline');
+    const post = await myPostFor(c.id);
+    if (!post) return; // taken down meanwhile
+    const saved = savedOptions(c.id);
+    await shareCatch(c, placeOf(c, spots) ?? undefined, {
+      includeSpot: saved?.includeSpot ?? !!post.spot,
+      includeBait: saved?.includeBait ?? !!post.bait,
+      caption: post.caption ?? '',
+      keepPhoto: !photoChanged,
+    });
+    setPending(pending().filter((id) => id !== c.id));
+  } catch {
+    // Photo changes are re-uploaded either way when it retries.
+    setPending([...pending(), c.id]);
+  }
+}
+
+async function flushPendingUpdates() {
+  const ids = pending();
+  if (!ids.length || !navigator.onLine || !state.userId) return;
+  const { spots, catches } = allRecords();
+  const liveSpots = spots.filter((s): s is Spot & { updatedAt: number } => !s.deleted);
+  for (const id of ids) {
+    const c = catches.find((x) => x.id === id);
+    if (!c || c.deleted) {
+      setPending(pending().filter((x) => x !== id));
+      continue;
+    }
+    await updateSharedPost(c, liveSpots, true);
+  }
 }
 
 /** Take a post out of the feed (yours, or anyone's if you're an admin). Comments and reactions go with it. */

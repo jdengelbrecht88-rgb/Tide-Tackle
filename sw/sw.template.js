@@ -97,3 +97,47 @@ self.addEventListener('fetch', (event) => {
     })(),
   );
 });
+
+/* ---------- Notifications (new family posts) ---------- */
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const title = data.title || 'Tide & Tackle';
+  event.waitUntil(
+    (async () => {
+      await self.registration.showNotification(title, {
+        body: data.body || '',
+        icon: './icons/icon-192.png',
+        badge: './icons/icon-192.png',
+        tag: data.tag || undefined,
+        data: { url: data.url || '#/family' },
+      });
+      // If the app is open, let it pull in the new post.
+      const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      open.forEach((c) => c.postMessage('tt-feed-changed'));
+    })(),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(`./${(event.notification.data && event.notification.data.url) || '#/family'}`, self.registration.scope).href;
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const c of open) {
+        if ('focus' in c) {
+          await c.focus();
+          if ('navigate' in c) await c.navigate(target).catch(() => undefined);
+          return;
+        }
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
+});

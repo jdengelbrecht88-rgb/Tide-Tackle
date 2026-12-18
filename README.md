@@ -100,6 +100,12 @@ The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routin
 | `src/lib/feed.ts` | Family feed: loading, sharing, comments, reactions, offline copy |
 | `src/lib/fishId.ts`, `src/components/FishIdPanel.tsx` | AI fish ID on the catch form |
 | `src/lib/place.ts` | A catch's place: its spot, or "Use my location" |
+| `src/lib/catchContext.ts` | Tide stage, moon and time of day saved with each catch |
+| `src/lib/insights.ts`, `src/lib/backfill.ts` | "What works" patterns, and filling in older catches |
+| `src/lib/bests.ts` | Personal bests, firsts and the yearly summary |
+| `src/lib/week.ts` | **Best times this week**: 7-day windows and wind/swell/rain warnings (thresholds in `WEEK_CONFIG`) |
+| `src/lib/push.ts`, `supabase/functions/push/` | Phone notifications for new family posts |
+| `src/lib/fishAdmin.ts`, `src/pages/FishAdminPage.tsx` | Fish ID admin page |
 | `src/config/regions.ts` | Rough fishing areas used when sharing a catch |
 | `src/pages/*` | Screens |
 
@@ -155,13 +161,31 @@ Signing in backs up spots, catches and photos to your own Supabase project and k
 
 Pick one of your spots, or tap **📍 Use my location** to use where you're standing. The app looks up a place name (you can change it) and attaches the weather for that spot and hour. The catch keeps that place without adding it to your Spots list; tap **Save as a spot** if you want it there too. Code: `src/lib/place.ts`.
 
+**Saved with every catch:** the tide stage (rising, falling, around high or low), moon phase, time of day (dawn, morning, afternoon, dusk, night, from that day's sunrise and sunset), wind, air and water temperature, waves and pressure. They show as chips when you open the catch. Logged offline? The moon and a rough time of day are saved straight away; the rest is filled in the next time you save it with signal. Tide and water temperature come from Open-Meteo's marine model, so rivers and catches older than about 3 months don't get them.
+
+## Best times this week
+
+The card at the top of **Spots** names the best window of the week across your spots, e.g. "Saturday 6–9am at Rye Pier looks best". Tap it for every day and spot, each with its best window and bite score.
+
+- **Warnings:** each spot and day is flagged for strong or dangerous wind and gusts, rough water or a big swell (coastal spots), and heavy rain, with the hours they apply. Dangerous hours are never picked as a best window, and a day that's dangerous everywhere is never the week's best. Thresholds are in `WEEK_CONFIG` in `src/lib/week.ts`.
+- Forecasts are cached for an hour per spot (the first 12 spots are checked). Always check the official BOM warnings too.
+
+## Stats: records and what works
+
+The **Stats** tab has three views:
+
+- **Overview:** the existing charts.
+- **🏅 Records:** your year at a glance (catches, species, days fished, new species, longest and heaviest, best month and day, top spots and baits, catches per month; pick a year), personal bests per species (longest and heaviest), and the first time you caught each species. Aliases count as the same species, as on the Tracker.
+- **💡 What works:** for each species with 4 or more catches, the conditions most of them had in common, e.g. "Your King George Whiting bite best on a rising tide, in light northerlies and at dawn". A pattern is only named when at least 3 catches and 60% share it; **Details** shows the full spread. It only knows when you caught fish, not the trips where you didn't, so it's a hint, not a rule. **Fill them in** looks up the newer details for catches logged before they were saved.
+
 ## Family feed
 
 The **Family** tab shows catches the family has shared, newest first, with comments and reactions (🎣 👏 😮 😂). It needs cloud sync.
 
 - **Sharing is opt-in.** Open a catch and tap **Share to family**. A post shows the photo, species, size, the bait (optional), the day caught, the spot and a caption. It never includes the time of day, weather or your notes.
 - **Spots:** the spot's name and position are shared unless you untick **Show the spot**. Family can tap **Open in Maps** (Apple Maps on iPhone, Google Maps elsewhere) or **Save to my spots** to add it to their own list. A rough area from `src/config/regions.ts` is also stored.
-- **Editing:** share again to update the post. Deleting the catch removes its post too.
+- **Editing:** change the catch and its post updates to match (same choices for spot, bait and caption). With no signal it updates next time the app is online. Share again to change the caption or what's shown. Deleting the catch removes its post too.
+- **Notifications:** tap **Turn on notifications** on the Family tab to get a phone notification whenever someone else shares a new catch (edits don't notify again). **Send a test** checks it works. On iPhone this needs the Home Screen app and iOS 16.4 or later. It uses Web Push through the `push` Edge Function, which makes its own key pair on first use (nothing to set up). Signing out stops notifications for that person on that phone.
 - **Who can do what:** everyone signed in can read the feed. People can only add or remove their own posts, comments and reactions. Admins (the `admins` table) can remove any post or comment.
 - **New posts:** a red dot on the Family tab means something new from someone else since you last looked.
 - **Offline:** the last loaded feed and its photos stay on the phone. Posting, commenting and reacting need signal.
@@ -172,8 +196,9 @@ The **Family** tab shows catches the family has shared, newest first, with comme
 On the catch form, add a photo and tap **🔍 Identify fish**. The app suggests a species (using the Tracker's names), says how sure it is, lists look-alikes and how to tell them apart, and fills in the species when you tap **Use**. AI can be wrong, so check before keeping a fish.
 
 - **How it works:** the photo goes to the `identify-fish` Supabase Edge Function (`supabase/functions/identify-fish/index.ts`), which asks Claude (Opus 5.5) using the owner's Anthropic key. The key is a function secret, never in the app. If Claude declines a photo, the request is automatically retried on Anthropic's recommended fallback model.
-- **Cost:** about 2 to 4 US cents a photo. Every call is logged in `ai_usage` with its cost.
-- **Limits** (`ai_settings`): a monthly cap for the whole family (default US$5) and a daily limit per person (default 15). Change them in the SQL editor, e.g. `update public.ai_settings set monthly_cap_usd = 10 where id = 1;`, or turn it off with `enabled = false`.
+- **Cost:** about 1.5 to 3 US cents a photo. Every call is logged in `ai_usage` with its cost.
+- **Limits** (`ai_settings`): a monthly cap for the whole family (default US$5) and a daily limit per person (default 15). If the limits can't be checked, the function refuses rather than running without them.
+- **Admin page:** admins see **🔍 Fish ID admin** at the bottom of the Family tab: this month's spending against the cap, last month's, each person's use (this month and the last 24 hours), recent IDs, and a form to change the cap, the daily limit or switch it off. Only admins can see others' usage or change the limits; the database enforces it.
 - **Setup:** `supabase/README.md`, step 6.
 
 ## Maps & place names

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { isIOS, requestCode, signOut, syncNow, useCloud, verifyCode } from '../lib/cloud';
+import { forgetPushForSignOut } from '../lib/push';
 
 // Remember a pending sign-in, because iOS often closes the app while you read your email.
 const PENDING = 'tt.cloud.pendingEmail';
@@ -99,7 +100,7 @@ export default function CloudCard() {
           <button className="btn" onClick={syncNow} disabled={syncing}>Sync now</button>
           <button
             className="btn"
-            onClick={() => confirm('Sign out? Your data stays on this phone; it just stops syncing.') && void signOut()}
+            onClick={() => confirm('Sign out? Your data stays on this phone; it just stops syncing.') && void forgetPushForSignOut().then(signOut)}
           >
             Sign out
           </button>

@@ -9,6 +9,7 @@ import { isIOS } from '../lib/cloud';
 import { SPOT_ICON } from '../components/ui';
 import type { Spot } from '../types';
 import { formatDate } from '../lib/time';
+import { disablePush, enablePush, sendTestPush, usePushRefresh, usePushStatus } from '../lib/push';
 
 function ago(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
@@ -67,6 +68,7 @@ export default function FamilyPage() {
       </header>
 
       {!myName && <NameCard />}
+      <NotifyCard />
       {feed.error && <p className="error small" role="alert">{feed.error}</p>}
 
       {feed.posts.length === 0 && !feed.loading && (
@@ -89,12 +91,89 @@ export default function FamilyPage() {
           Show older posts
         </button>
       )}
+      {feed.isAdmin && (
+        <p className="footer-link small">
+          <a href="#/family/admin">🔍 Fish ID admin: spending and limits</a>
+        </p>
+      )}
       {feed.posts.length > 0 && (
         <p className="footer-link small muted">
           Share a catch from <a href="#/log">Catches</a>. Only the family can see this.
         </p>
       )}
     </>
+  );
+}
+
+const NOTIFY_DISMISSED = 'tt.push.dismissed';
+
+/** Turn post notifications on or off for this phone. */
+function NotifyCard() {
+  const status = usePushStatus();
+  usePushRefresh();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(NOTIFY_DISMISSED) === '1');
+  const run = (fn: () => Promise<void>, ok?: string) => async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      await fn();
+      if (ok) setMsg(ok);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (status === 'unsupported' || status === 'dev') return null;
+  if (status === 'on') {
+    return (
+      <div className="notify-row small">
+        <span>🔔 Notifications on for this phone</span>
+        <span className="notify-actions">
+          <button className="link-btn" onClick={run(sendTestPush, 'Test sent. It should pop up in a few seconds.')} disabled={busy}>Send a test</button>
+          <button className="link-btn" onClick={run(disablePush)} disabled={busy}>Turn off</button>
+        </span>
+        {msg && <span className="muted notify-msg" role="status">{msg}</span>}
+      </div>
+    );
+  }
+  if (dismissed) {
+    return (
+      <div className="notify-row small">
+        <span className="muted">🔕 Notifications off</span>
+        <button className="link-btn" onClick={() => { localStorage.removeItem(NOTIFY_DISMISSED); setDismissed(false); }}>Turn on</button>
+      </div>
+    );
+  }
+  return (
+    <section className="card notify-card">
+      <h2>🔔 Know when someone catches something</h2>
+      {status === 'needs-install' ? (
+        <p className="small">
+          On iPhone, notifications only work from the Home Screen app. In Safari tap <strong>Share</strong> → <strong>Add to Home Screen</strong>,
+          then open Tide &amp; Tackle from there and come back here.
+        </p>
+      ) : status === 'denied' ? (
+        <p className="small">
+          Notifications are blocked for this app. Turn them on in{' '}
+          {isIOS() ? 'Settings → Notifications → Tide & Tackle' : 'the app’s settings (long-press the icon → App info → Notifications)'}, then come back here.
+        </p>
+      ) : (
+        <>
+          <p className="small">Get a notification on this phone whenever someone in the family shares a catch.</p>
+          <div className="toolbar">
+            <button className="btn primary" onClick={run(enablePush, 'Done! You’ll get a notification for new posts.')} disabled={busy}>
+              {busy ? 'Turning on…' : 'Turn on notifications'}
+            </button>
+            <button className="btn" onClick={() => { localStorage.setItem(NOTIFY_DISMISSED, '1'); setDismissed(true); }}>Not now</button>
+          </div>
+        </>
+      )}
+      {msg && <p className="small" role="status">{msg}</p>}
+    </section>
   );
 }
 
