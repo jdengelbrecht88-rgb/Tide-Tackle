@@ -108,12 +108,15 @@ export async function fetchForecast(spot: Spot): Promise<Forecast> {
       return [];
     }),
   ]);
+  // River spots: rain over the last 3 days (fresh run-off) needs a look back.
+  const rain72 = spot.type === 'river' ? await fetchRain72h(spot).catch(() => null) : null;
   const days: DayAstro[] = (weather.daily?.time ?? []).map((date, i) => ({
     date,
     sunrise: weather.daily!.sunrise[i],
     sunset: weather.daily!.sunset[i],
   }));
   const hours = merge(weather, marine);
+  if (rain72) for (const h of hours) h.rain72hMm = rain72.get(h.time) ?? null;
   // A configured provider (e.g. WillyWeather) wins; otherwise fall back to the
   // free Open-Meteo sea-level curve and work out highs and lows from it.
   const useProvider = tides.length > 0;
@@ -127,6 +130,26 @@ export async function fetchForecast(spot: Spot): Promise<Forecast> {
     marineAvailable: marine != null,
     tideSource: useProvider ? activeTideProvider.name : modelled.length ? OPEN_METEO_TIDES : null,
   };
+}
+
+/** Rain over the 72 hours up to each forecast hour, from 3 days back. */
+async function fetchRain72h(spot: Spot): Promise<Map<string, number>> {
+  const r = await getJson<{ hourly: { time: string[]; precipitation: (number | null)[] } }>(
+    `${FORECAST_URL}?${qs({ latitude: spot.lat, longitude: spot.lon, timezone: TZ, hourly: 'precipitation', past_days: 3, forecast_days: 7 })}`,
+  );
+  return rolling72(r.hourly.time, r.hourly.precipitation);
+}
+
+/** Sum of the previous 72 hourly values (including this hour), from the first full 72 h on. */
+export function rolling72(times: string[], mm: (number | null)[]): Map<string, number> {
+  const out = new Map<string, number>();
+  let sum = 0;
+  for (let i = 0; i < times.length; i++) {
+    sum += mm[i] ?? 0;
+    if (i >= 72) sum -= mm[i - 72] ?? 0;
+    if (i >= 71) out.set(times[i], Math.round(sum * 10) / 10);
+  }
+  return out;
 }
 
 /** Cached forecast: returns the cached copy if it's under an hour old, otherwise refetches. Falls back to stale cache offline. */

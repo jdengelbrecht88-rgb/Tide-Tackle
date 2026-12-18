@@ -100,7 +100,7 @@ export function windowLabel(w: Pick<BiteWindow, 'start' | 'end'>): string {
 }
 
 export function spotWeek(spot: Spot, forecast: Forecast, now: string): SpotDay[] {
-  const scores = scoreAll(forecast.hours, forecast.days, undefined, forecast.tides, getExposure(spot));
+  const scores = scoreAll(forecast.hours, forecast.days, undefined, forecast.tides, { exposure: getExposure(spot), spotType: spot.type });
   const byDate = new Map<string, Array<{ h: HourConditions; s: HourScore }>>();
   forecast.hours.forEach((h, i) => {
     const hr = hourOf(h.time);

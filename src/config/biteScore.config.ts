@@ -20,7 +20,14 @@ export const BITE_CONFIG = {
      * spots); elsewhere the score is normalised over the other weights.
      * Set to 0 to leave tides out of the score entirely.
      */
-    tide: 10,
+    tide: 15,
+    /**
+     * Waves, judged by spot type (beaches like some, piers don't). Only
+     * counts where there's wave data and the spot is a pier or beach.
+     */
+    swell: 10,
+    /** Rain over the last 3 days, for river spots only (fresh run-off). */
+    runoff: 10,
   },
 
   tide: {
@@ -28,6 +35,41 @@ export const BITE_CONFIG = {
     slackWithinMin: 45,
     /** Score for slack water (a running tide scores 1). */
     slackScore: 0.4,
+    /**
+     * Tide strength. Big "spring" tides around new and full moon move much
+     * more water than small "neap" tides at the quarter moons. A running tide
+     * scores this at the smallest neap, rising to 1 at the biggest spring.
+     */
+    neapScore: 0.65,
+    /** Spring tides peak about this many days after new or full moon. */
+    springLagDays: 1.5,
+  },
+
+  swell: {
+    /** Beaches: waves in this range (m) are ideal, stirring up the gutters. */
+    beachIdealMinM: 0.4,
+    beachIdealMaxM: 1.5,
+    /** Beaches: score when it's flatter than the ideal range. */
+    beachFlatScore: 0.75,
+    /** Beaches: score reaches 0 at this wave height (m). */
+    beachZeroAtM: 2.5,
+    /** Piers and jetties: full marks below this (m)... */
+    pierIdealBelowM: 0.6,
+    /** ...and 0 at this height (m); linear between. */
+    pierZeroAtM: 2,
+  },
+
+  runoff: {
+    /** River spots: rain over the last 72 h (mm). Below `freshFromMm` = settled water. */
+    freshFromMm: 5,
+    /** Up to here: fresh run-off, often brings bream and perch on the bite. */
+    freshToMm: 25,
+    /** Above `freshToMm` the water gets murky; at `floodMm` it's flooding and dirty. */
+    floodMm: 60,
+    /** Scores for settled, murky and flood water (fresh run-off scores 1). */
+    settledScore: 0.75,
+    murkyScore: 0.55,
+    floodScore: 0.15,
   },
 
   lowLight: {

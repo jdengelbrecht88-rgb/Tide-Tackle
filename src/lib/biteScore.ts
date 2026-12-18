@@ -2,9 +2,11 @@ import { BITE_CONFIG, type BiteConfig } from '../config/biteScore.config';
 import type { DayAstro, HourConditions, TideEvent } from '../types';
 import { compass, localToMs, minutesBetween, formatTime } from './time';
 import { exposureFor, type Exposure } from './exposure';
+import { moonPhase } from './moon';
+import type { SpotType } from '../types';
 
 export interface FactorResult {
-  key: 'lowLight' | 'wind' | 'pressure' | 'rain' | 'tide';
+  key: 'lowLight' | 'wind' | 'pressure' | 'rain' | 'tide' | 'swell' | 'runoff';
   value: number; // 0..1
   points: number; // value * weight
   maxPoints: number;
@@ -133,7 +135,62 @@ export function tideFactor(time: string, tides: TideEvent[], cfg: BiteConfig = B
   }
   const dir = next ? (next.type === 'high' ? 'Rising' : 'Falling') : 'Moving';
   const to = next ? ` towards ${word(next)} at ${formatTime(next.time)}` : '';
-  return { value: 1, text: `${dir} tide${to} — moving water stirs up food.` };
+  // Strength: spring tides (around new and full moon) run hardest.
+  const spring = springIndex(t, cfg);
+  const value = cfg.tide.neapScore + (1 - cfg.tide.neapScore) * spring;
+  const prev = [...tides].reverse().find((e) => localToMs(e.time) <= t);
+  const range = prev && next ? ` (${Math.abs(next.heightM - prev.heightM).toFixed(1)} m range)` : '';
+  const size =
+    spring >= 0.7
+      ? `big spring tide${range}, strong current stirs up food`
+      : spring <= 0.3
+        ? `small neap tide${range}, gentle current`
+        : `medium tide${range}, steady current`;
+  return { value, text: `${dir} tide${to} — ${size}.` };
+}
+
+/**
+ * 1 at the biggest spring tides (a day or two after new and full moon), 0 at
+ * the smallest neaps (around the quarter moons).
+ */
+export function springIndex(ms: number, cfg: BiteConfig = BITE_CONFIG): number {
+  // moonPhase works in UTC; ms here is Melbourne wall-clock as if UTC, so take off ~10 h.
+  const age = moonPhase(new Date(ms - 10 * 3600_000 - cfg.tide.springLagDays * 86400_000)).fraction;
+  return (1 + Math.cos(4 * Math.PI * age)) / 2;
+}
+
+/** Waves, judged by spot type: beaches like some, piers and jetties don't. */
+export function swellFactor(waveM: number | null | undefined, spotType: SpotType | null | undefined, cfg: BiteConfig = BITE_CONFIG) {
+  if (waveM == null || (spotType !== 'beach' && spotType !== 'pier')) return null;
+  const c = cfg.swell;
+  const m = waveM.toFixed(1);
+  if (spotType === 'beach') {
+    if (waveM < c.beachIdealMinM) return { value: c.beachFlatScore, text: `Waves ${m} m — flat; fish hold off the beach with little wash.` };
+    if (waveM <= c.beachIdealMaxM) return { value: 1, text: `Waves ${m} m — some wash stirs up the gutters on a beach.` };
+    const value = clamp01(1 - (waveM - c.beachIdealMaxM) / (c.beachZeroAtM - c.beachIdealMaxM));
+    return { value, text: value > 0 ? `Waves ${m} m — big surf, hard to hold bottom.` : `Waves ${m} m — too rough for the beach.` };
+  }
+  if (waveM < c.pierIdealBelowM) return { value: 1, text: `Waves ${m} m — calm enough off the pier.` };
+  const value = clamp01(1 - (waveM - c.pierIdealBelowM) / (c.pierZeroAtM - c.pierIdealBelowM));
+  return { value, text: value > 0 ? `Waves ${m} m — choppy around the pier, harder to fish.` : `Waves ${m} m — too rough off the pier.` };
+}
+
+/** River spots: rain over the last three days. Some fresh run-off fires fish up; floods don't. */
+export function runoffFactor(rain72hMm: number | null | undefined, spotType: SpotType | null | undefined, cfg: BiteConfig = BITE_CONFIG) {
+  if (spotType !== 'river' || rain72hMm == null) return null;
+  const c = cfg.runoff;
+  const mm = Math.round(rain72hMm);
+  if (rain72hMm < c.freshFromMm) return { value: c.settledScore, text: `${mm} mm of rain in the last 3 days — settled, clear water.` };
+  if (rain72hMm <= c.freshToMm) return { value: 1, text: `${mm} mm of rain in the last 3 days — fresh run-off often brings bream and perch on.` };
+  if (rain72hMm < c.floodMm) return { value: c.murkyScore, text: `${mm} mm of rain in the last 3 days — lots of fresh water, murky.` };
+  return { value: c.floodScore, text: `${mm} mm of rain in the last 3 days — flooding, dirty water and debris.` };
+}
+
+/** What the score needs to know about the spot itself. */
+export interface SpotScoring {
+  /** Wind shelter, worked out from the location (lib/exposure.ts). */
+  exposure?: Exposure | null;
+  spotType?: SpotType | null;
 }
 
 export function scoreHour(
@@ -142,9 +199,10 @@ export function scoreHour(
   astroByDate: Map<string, DayAstro>,
   cfg: BiteConfig = BITE_CONFIG,
   tides: TideEvent[] = [],
-  exposure?: Exposure | null,
+  opts: SpotScoring = {},
 ): HourScore {
   const h = hours[index];
+  const { exposure, spotType } = opts;
   const shelter = exposure && h.windDirDeg != null ? { exposure: exposureFor(exposure.dirs, h.windDirDeg), from: compass(h.windDirDeg) } : null;
   const w = cfg.weights;
   const parts: Array<[FactorResult['key'], { value: number; text: string }, number]> = [
@@ -155,6 +213,10 @@ export function scoreHour(
   ];
   const tide = w.tide > 0 ? tideFactor(h.time, tides, cfg) : null;
   if (tide) parts.push(['tide', tide, w.tide]);
+  const swell = w.swell > 0 ? swellFactor(h.waveHeightM, spotType, cfg) : null;
+  if (swell) parts.push(['swell', swell, w.swell]);
+  const runoff = w.runoff > 0 ? runoffFactor(h.rain72hMm, spotType, cfg) : null;
+  if (runoff) parts.push(['runoff', runoff, w.runoff]);
   const factors: FactorResult[] = parts.map(([key, r, weight]) => ({
     key,
     value: r.value,
@@ -178,11 +240,11 @@ export function scoreAll(
   days: DayAstro[],
   cfg: BiteConfig = BITE_CONFIG,
   tides: TideEvent[] = [],
-  exposure?: Exposure | null,
+  opts: SpotScoring = {},
 ): HourScore[] {
   const astro = new Map(days.map((d) => [d.date, d]));
   const sorted = [...tides].sort((a, b) => a.time.localeCompare(b.time));
-  return hours.map((_, i) => scoreHour(hours, i, astro, cfg, sorted, exposure));
+  return hours.map((_, i) => scoreHour(hours, i, astro, cfg, sorted, opts));
 }
 
 /** Rating label for a score. */
@@ -208,6 +270,8 @@ const FACTOR_SHORT: Record<FactorResult['key'], { good: string; bad: string }> =
   pressure: { good: 'a falling or steady barometer', bad: 'rising pressure' },
   rain: { good: 'dry weather', bad: 'rain' },
   tide: { good: 'a running tide', bad: 'slack water at the tide change' },
+  swell: { good: 'the right amount of swell', bad: 'rough water' },
+  runoff: { good: 'fresh run-off after rain', bad: 'murky flood water' },
 };
 
 function joinList(xs: string[]) {

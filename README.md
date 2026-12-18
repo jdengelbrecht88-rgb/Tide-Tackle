@@ -111,7 +111,7 @@ The build uses relative paths (`base: './'` in `vite.config.ts`) and hash routin
 
 ## How the bite score works
 
-Each hour gets a score from 0 to 1 on four weather factors, plus tide where there is tide data. Each score is multiplied by that factor's weight, and the total is scaled to 0–100 over the factors that could be scored:
+Each hour gets a score from 0 to 1 on four weather factors, plus tide, swell and river run-off where they apply. Each score is multiplied by that factor's weight, and the total is scaled to 0–100 over the factors that could be scored:
 
 | Factor | Default weight | Full marks when… |
 |---|---|---|
@@ -119,7 +119,9 @@ Each hour gets a score from 0 to 1 on four weather factors, plus tide where ther
 | Wind | 25 | under 20 km/h (tapers to 0 at 35 km/h). On piers and beaches, wind blowing off the land counts as half its speed (see below). |
 | Pressure | 25 | falling over the last 3 h. Stable (within ±1 hPa) scores 80%. Rising scores less. |
 | Rain | 15 | under 1 mm/h. 1–4 mm/h scores 50%. 4 mm/h or more scores 0. |
-| Tide | 10 | the tide is running. Within 45 min of a high or low (slack water) scores 40%. Coastal spots only. |
+| Tide | 15 | a big spring tide is running (a day or two after new or full moon). A running neap tide (around the quarter moons) scores 65%, in between scales. Within 45 min of a high or low (slack water) scores 40%. Coastal spots only. |
+| Swell | 10 | beaches: waves 0.4–1.5 m (flatter scores 75%, 0 at 2.5 m). Piers: under 0.6 m (0 at 2 m). Not scored for rivers. |
+| Run-off | 10 | rivers only: 5–25 mm of rain over the last 3 days (fresh run-off). Settled water scores 75%, 25–60 mm 55%, floods 15%. |
 
 **Wind shelter** is worked out automatically from each spot's location (`src/lib/exposure.ts`). The app looks up the terrain height of 64 points around the spot (16 directions, 0.4 to 4 km out) with Open-Meteo's free elevation API; the sea reads as 0 m. The run of open water in each direction says how exposed the spot is to wind from that side. Wind across open water counts in full; wind off the land counts as `offshoreFactor` (0.5) of its speed. It's looked up once per spot per phone and saved. River spots and spots with no water nearby keep the plain wind score. Safety warnings (dangerous wind, swell) always use the real wind.
 

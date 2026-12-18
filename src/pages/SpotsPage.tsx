@@ -27,7 +27,7 @@ function useGlances(week: WeekData): Map<string, SpotGlance> {
     for (const [id, f] of week.forecasts) {
       const i = f.hours.findIndex((h) => h.time === hourNow);
       const spot = week.spots.find((s) => s.id === id);
-      const score = i >= 0 ? scoreAll(f.hours, f.days, undefined, f.tides, getExposure(spot))[i].score : null;
+      const score = i >= 0 ? scoreAll(f.hours, f.days, undefined, f.tides, { exposure: getExposure(spot), spotType: spot?.type })[i].score : null;
       const days = week.plan?.days ?? [];
       let next: SpotGlance['next'] = null;
       for (const d of days) {

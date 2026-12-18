@@ -25,6 +25,8 @@ export interface HourConditions {
   tideHeightM?: number | null;
   /** Sea surface temperature (°C), from Open-Meteo's marine model. Coastal spots only. */
   seaTempC?: number | null;
+  /** Rain over the 72 hours up to this hour (mm). River spots only. */
+  rain72hMm?: number | null;
 }
 
 export interface DayAstro {

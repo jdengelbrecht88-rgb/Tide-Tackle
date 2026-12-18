@@ -51,8 +51,8 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
   }, [spot]);
   const exposure = getExposure(spot);
   const scores = useMemo(
-    () => (forecast ? scoreAll(forecast.hours, forecast.days, undefined, forecast.tides, exposure) : []),
-    [forecast, shelterVersion, spot?.lat, spot?.lon], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (forecast ? scoreAll(forecast.hours, forecast.days, undefined, forecast.tides, { exposure, spotType: spot?.type }) : []),
+    [forecast, shelterVersion, spot?.lat, spot?.lon, spot?.type], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const dates = forecast?.days.map((d) => d.date) ?? [];
   const selectedDay = dates.includes(day) ? day : dates[0];
