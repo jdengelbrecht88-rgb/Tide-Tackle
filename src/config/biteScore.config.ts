@@ -42,6 +42,12 @@ export const BITE_CONFIG = {
     idealBelowKmh: 20,
     /** Zero at or above this speed (km/h); linear between. */
     zeroAtKmh: 35,
+    /**
+     * Wind shelter (worked out from the spot's location, see lib/exposure.ts).
+     * Wind blowing off the land counts as this fraction of its speed; wind
+     * across open water counts in full; in between scales linearly.
+     */
+    offshoreFactor: 0.5,
   },
 
   pressure: {

@@ -8,6 +8,7 @@
 import type { Forecast, HourConditions, Spot } from '../types';
 import { scoreAll, topWindows, type BiteWindow, type HourScore } from './biteScore';
 import { formatTime, localToMs } from './time';
+import { getExposure } from './exposure';
 
 export const WEEK_CONFIG = {
   /** Only look at hours people actually fish (local time, inclusive start, exclusive end). */
@@ -99,7 +100,7 @@ export function windowLabel(w: Pick<BiteWindow, 'start' | 'end'>): string {
 }
 
 export function spotWeek(spot: Spot, forecast: Forecast, now: string): SpotDay[] {
-  const scores = scoreAll(forecast.hours, forecast.days, undefined, forecast.tides);
+  const scores = scoreAll(forecast.hours, forecast.days, undefined, forecast.tides, getExposure(spot));
   const byDate = new Map<string, Array<{ h: HourConditions; s: HourScore }>>();
   forecast.hours.forEach((h, i) => {
     const hr = hourOf(h.time);

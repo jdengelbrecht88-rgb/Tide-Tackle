@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSpots } from '../lib/records';
 import { ScoreBadge } from '../components/ui';
 import { SpotIcon } from '../components/Icon';
+import { getExposure } from '../lib/exposure';
 import SpotsMap from '../components/SpotsMap';
 import { hashParams } from '../router';
 import { WeekCard, dayName, useWeekPlan, type WeekData } from './WeekPage';
@@ -25,7 +26,8 @@ function useGlances(week: WeekData): Map<string, SpotGlance> {
     const hourNow = nowMelbourne().slice(0, 13) + ':00';
     for (const [id, f] of week.forecasts) {
       const i = f.hours.findIndex((h) => h.time === hourNow);
-      const score = i >= 0 ? scoreAll(f.hours, f.days, undefined, f.tides)[i].score : null;
+      const spot = week.spots.find((s) => s.id === id);
+      const score = i >= 0 ? scoreAll(f.hours, f.days, undefined, f.tides, getExposure(spot))[i].score : null;
       const days = week.plan?.days ?? [];
       let next: SpotGlance['next'] = null;
       for (const d of days) {

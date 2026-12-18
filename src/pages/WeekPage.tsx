@@ -6,6 +6,7 @@ import { formatDate, nowMelbourne, todayMelbourne } from '../lib/time';
 import type { Forecast, Spot } from '../types';
 import { BackLink, ScoreBadge } from '../components/ui';
 import { SpotIcon } from '../components/Icon';
+import { ensureExposures, useExposureVersion } from '../lib/exposure';
 
 const MAX_SPOTS = 12;
 
@@ -68,7 +69,13 @@ export function useWeekPlan(): WeekData {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const plan = useMemo(() => (items.length ? planWeek(items, nowMelbourne()) : null), [items]);
+  // Work out wind shelter for any new spots in the background; re-plan when it arrives.
+  const shelterVersion = useExposureVersion();
+  useEffect(() => {
+    if (spots.length) ensureExposures(spots);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const plan = useMemo(() => (items.length ? planWeek(items, nowMelbourne()) : null), [items, shelterVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const forecasts = useMemo(() => new Map(items.map((i) => [i.spot.id, i.forecast])), [items]);
   return { plan, loading, failed, spots, forecasts };
 }

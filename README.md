@@ -116,10 +116,12 @@ Each hour gets a score from 0 to 1 on four weather factors, plus tide where ther
 | Factor | Default weight | Full marks when… |
 |---|---|---|
 | Low light | 35 | within 90 min of sunrise or sunset (tapers to 0 over the next 60 min) |
-| Wind | 25 | under 20 km/h (tapers to 0 at 35 km/h) |
+| Wind | 25 | under 20 km/h (tapers to 0 at 35 km/h). On piers and beaches, wind blowing off the land counts as half its speed (see below). |
 | Pressure | 25 | falling over the last 3 h. Stable (within ±1 hPa) scores 80%. Rising scores less. |
 | Rain | 15 | under 1 mm/h. 1–4 mm/h scores 50%. 4 mm/h or more scores 0. |
 | Tide | 10 | the tide is running. Within 45 min of a high or low (slack water) scores 40%. Coastal spots only. |
+
+**Wind shelter** is worked out automatically from each spot's location (`src/lib/exposure.ts`). The app looks up the terrain height of 64 points around the spot (16 directions, 0.4 to 4 km out) with Open-Meteo's free elevation API; the sea reads as 0 m. The run of open water in each direction says how exposed the spot is to wind from that side. Wind across open water counts in full; wind off the land counts as `offshoreFactor` (0.5) of its speed. It's looked up once per spot per phone and saved. River spots and spots with no water nearby keep the plain wind score. Safety warnings (dangerous wind, swell) always use the real wind.
 
 You can change all of these numbers in `src/config/biteScore.config.ts`.
 

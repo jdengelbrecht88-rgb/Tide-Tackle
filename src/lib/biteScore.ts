@@ -1,6 +1,7 @@
 import { BITE_CONFIG, type BiteConfig } from '../config/biteScore.config';
 import type { DayAstro, HourConditions, TideEvent } from '../types';
-import { localToMs, minutesBetween, formatTime } from './time';
+import { compass, localToMs, minutesBetween, formatTime } from './time';
+import { exposureFor, type Exposure } from './exposure';
 
 export interface FactorResult {
   key: 'lowLight' | 'wind' | 'pressure' | 'rain' | 'tide';
@@ -49,14 +50,30 @@ export function lowLightFactor(time: string, astro: DayAstro | undefined, cfg: B
     : { value: 0, text: `Full dark: more than ${hrs} h from sunrise or sunset (some species still bite at night).` };
 }
 
-export function windFactor(windKmh: number | null, cfg: BiteConfig = BITE_CONFIG) {
+/** How sheltered the spot is from this hour's wind: 0 = wind off the land, 1 = across open water. */
+export interface Shelter {
+  exposure: number;
+  /** Where the wind is coming from, e.g. "SW". */
+  from: string;
+}
+
+export function windFactor(windKmh: number | null, cfg: BiteConfig = BITE_CONFIG, shelter?: Shelter | null) {
   if (windKmh == null) return { value: 0.5, text: 'Wind data unavailable — counted as average.' };
   const { idealBelowKmh, zeroAtKmh } = cfg.wind;
   const w = Math.round(windKmh);
-  if (windKmh < idealBelowKmh) return { value: 1, text: `Wind ${w} km/h — under ${idealBelowKmh}, easy to fish.` };
-  const value = clamp01(1 - (windKmh - idealBelowKmh) / (zeroAtKmh - idealBelowKmh));
-  if (value > 0) return { value, text: `Wind ${w} km/h — getting choppy, harder to feel bites.` };
-  return { value: 0, text: `Wind ${w} km/h — too windy to fish comfortably.` };
+  // Sheltered: wind off the land leaves the water calm, so it counts for less.
+  const felt = shelter ? windKmh * (cfg.wind.offshoreFactor + (1 - cfg.wind.offshoreFactor) * shelter.exposure) : windKmh;
+  const where = !shelter
+    ? ''
+    : shelter.exposure < 0.35
+      ? ` ${shelter.from}, off the land here: sheltered, feels like ${Math.round(felt)}`
+      : shelter.exposure < 0.75
+        ? ` ${shelter.from}, partly sheltered here: feels like ${Math.round(felt)}`
+        : ` ${shelter.from}, across open water: exposed`;
+  if (felt < idealBelowKmh) return { value: 1, text: `Wind ${w} km/h${where} — easy to fish.` };
+  const value = clamp01(1 - (felt - idealBelowKmh) / (zeroAtKmh - idealBelowKmh));
+  if (value > 0) return { value, text: `Wind ${w} km/h${where} — getting choppy, harder to feel bites.` };
+  return { value: 0, text: `Wind ${w} km/h${where} — too windy to fish comfortably.` };
 }
 
 export function pressureFactor(hours: HourConditions[], index: number, cfg: BiteConfig = BITE_CONFIG) {
@@ -125,12 +142,14 @@ export function scoreHour(
   astroByDate: Map<string, DayAstro>,
   cfg: BiteConfig = BITE_CONFIG,
   tides: TideEvent[] = [],
+  exposure?: Exposure | null,
 ): HourScore {
   const h = hours[index];
+  const shelter = exposure && h.windDirDeg != null ? { exposure: exposureFor(exposure.dirs, h.windDirDeg), from: compass(h.windDirDeg) } : null;
   const w = cfg.weights;
   const parts: Array<[FactorResult['key'], { value: number; text: string }, number]> = [
     ['lowLight', lowLightFactor(h.time, astroByDate.get(h.time.slice(0, 10)), cfg), w.lowLight],
-    ['wind', windFactor(h.windKmh, cfg), w.wind],
+    ['wind', windFactor(h.windKmh, cfg, shelter), w.wind],
     ['pressure', pressureFactor(hours, index, cfg), w.pressure],
     ['rain', rainFactor(h.precipMm, cfg), w.rain],
   ];
@@ -159,10 +178,11 @@ export function scoreAll(
   days: DayAstro[],
   cfg: BiteConfig = BITE_CONFIG,
   tides: TideEvent[] = [],
+  exposure?: Exposure | null,
 ): HourScore[] {
   const astro = new Map(days.map((d) => [d.date, d]));
   const sorted = [...tides].sort((a, b) => a.time.localeCompare(b.time));
-  return hours.map((_, i) => scoreHour(hours, i, astro, cfg, sorted));
+  return hours.map((_, i) => scoreHour(hours, i, astro, cfg, sorted, exposure));
 }
 
 /** Rating label for a score. */

@@ -8,6 +8,7 @@ import type { Forecast, HourConditions } from '../types';
 import { BackLink, ScoreBadge } from '../components/ui';
 import { SpotIcon } from '../components/Icon';
 import { mapsUrl } from '../lib/place';
+import { describeOpenWater, ensureExposures, exposureFor, getExposure, useExposureVersion } from '../lib/exposure';
 import TideChart from '../components/TideChart';
 import { tideDirection } from '../lib/tides';
 
@@ -44,9 +45,14 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spotId]);
 
+  const shelterVersion = useExposureVersion();
+  useEffect(() => {
+    if (spot) ensureExposures([spot]);
+  }, [spot]);
+  const exposure = getExposure(spot);
   const scores = useMemo(
-    () => (forecast ? scoreAll(forecast.hours, forecast.days, undefined, forecast.tides) : []),
-    [forecast],
+    () => (forecast ? scoreAll(forecast.hours, forecast.days, undefined, forecast.tides, exposure) : []),
+    [forecast, shelterVersion, spot?.lat, spot?.lon], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const dates = forecast?.days.map((d) => d.date) ?? [];
   const selectedDay = dates.includes(day) ? day : dates[0];
@@ -112,6 +118,8 @@ export default function ConditionsPage({ spotId }: { spotId: string }) {
             isToday={selectedDay === todayMelbourne()}
             dayLabel={selectedDay ? formatDate(selectedDay) : ''}
             now={isToday && nowIdx >= 0 ? { h: forecast.hours[nowIdx], score: scores[nowIdx], tide: tideDirection(forecast.hours, nowIdx) } : null}
+            openWater={exposure ? describeOpenWater(exposure.dirs) : null}
+            shelterNow={exposure && isToday && nowIdx >= 0 && forecast.hours[nowIdx].windDirDeg != null ? exposureFor(exposure.dirs, forecast.hours[nowIdx].windDirDeg!) : null}
           />
 
           <div className="toolbar">
@@ -230,12 +238,17 @@ function SummaryCard({
   isToday,
   dayLabel,
   now,
+  openWater,
+  shelterNow,
 }: {
   best: BiteWindow | null;
   isToday: boolean;
   dayLabel: string;
   now: { h: HourConditions; score: HourScore; tide: 'rising' | 'falling' | null } | null;
+  openWater: string | null;
+  shelterNow: number | null;
 }) {
+  const from = now ? compass(now.h.windDirDeg) : '';
   return (
     <section className="card spot-summary">
       <div className="summary-cols">
@@ -262,11 +275,21 @@ function SummaryCard({
       </div>
       {now && (
         <div className="chips summary-chips">
-          <span className="chip">💨 {fmt(now.h.windKmh, 0)} km/h {compass(now.h.windDirDeg)}</span>
+          <span className="chip">💨 {fmt(now.h.windKmh, 0)} km/h {from}</span>
+          {shelterNow != null && (
+            <span className={`chip shelter-chip ${shelterNow < 0.35 ? 'sheltered' : shelterNow >= 0.75 ? 'exposed' : ''}`}>
+              {shelterNow < 0.35 ? `🛡 Sheltered from the ${from}` : shelterNow >= 0.75 ? `🌊 Exposed to the ${from}` : `Partly sheltered from the ${from}`}
+            </span>
+          )}
           {now.h.waveHeightM != null && <span className="chip">🌊 {now.h.waveHeightM.toFixed(1)} m waves</span>}
           {now.tide && <span className="chip">{now.tide === 'rising' ? '↑ Rising tide' : '↓ Falling tide'}</span>}
           <span className="chip">🌡 {fmt(now.h.temperatureC, 0)}°C</span>
         </div>
+      )}
+      {openWater && (
+        <p className="muted small shelter-note">
+          Open water: {openWater}. Wind blowing off the land counts for less in the score.
+        </p>
       )}
       {(now || best) && (
         <details className="why">
